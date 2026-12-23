@@ -1,0 +1,5 @@
+// Every surprise on every hole: random shots must come to rest in reasonable time and never leave the numbers broken. node test/happen.js
+const C=require('../core.js'),H=[['normal'],['moon',w=>w.g*=.5],['wind',w=>w.wind=170],['rubber',0,b=>b.me=1.65],['slippery',0,b=>b.mr=.3],['big',0,b=>{b.r=11;b.y-=5;b.ly=b.y}],['magnet',w=>w.mag=1],['glue',0,b=>b.glue=1]];let bad=0,seed=1;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+for(const [n,f,g] of H){let T=[],lim=0,ho=0,shots=0;for(const c of C.COURSES)for(const h of c.holes){const w=C.build(h);if(f)f(w);const b=C.ball(w);if(g)g(b);let t=5;for(let k=0;k<8&&!b.holed;k++){const dir=w.cx>b.x?1:-1,a=-(.15+R()*1.2);C.shoot(b,dir>0?a:Math.PI-a,.35+R()*.6,0);let s=0;while(!b.rest&&s<30){C.step(w,b,t);t+=C.DT;s+=C.DT}if(!isFinite(b.x+b.y)||s>=30){bad++;console.log('BAD',n,h.name)}T.push(s);shots++;if(s>=23.9)lim++}ho+=b.holed}
+T.sort((a,b)=>a-b);console.log(n.padEnd(9),'median',T[T.length>>1].toFixed(1),'95%',T[T.length*.95|0].toFixed(1),'max',T.at(-1).toFixed(1),'timeouts',lim,'of',shots,'holed',ho)}
+console.log('bad',bad);process.exit(bad)

@@ -224,7 +224,7 @@ function build(h) {
   for (const q of h.snd||[]) add([q[0],q[2]],[q[1],q[2]],'s');
   for (const k of blocks) k.p.forEach((q,i) => add(q, k.p[(i+1)%k.p.length], k.own ? q[2] : k.isl && i ? 'n' : k.m));
   // buckets of nearby segments, so giant holes cost no more per step than small ones
-  const grid = []; for (const s of segs) for (let i = Math.max(0,Math.floor((Math.min(s[0],s[2])-R-4)/80)); i <= Math.floor((Math.max(s[0],s[2])+R+4)/80); i++) (grid[i] = grid[i]||[]).push(s);
+  const grid = []; for (const s of segs) for (let i = Math.max(0,Math.floor((Math.min(s[0],s[2])-R-8)/80)); i <= Math.floor((Math.max(s[0],s[2])+R+8)/80); i++) (grid[i] = grid[i]||[]).push(s);
   const w = { h, g:G*(h.grav||1), drag:h.drag||0, top:h.top||0, grid, line:out, segs, blocks, cx:h.cup, cy, ty, t:0, wat:h.wat||[], snd:h.snd||[], mov:h.mov||[], spin:h.spin||[], fan:h.fan||[], por:h.por||[], bst:h.bst||[], pla:h.pla||[], star:h.star||[], pen:h.pen||[], saw:h.saw||[], blt:h.blt||[], bmp:h.bmp||[] };
   w.coin = coins(w); return w;
 }
@@ -264,7 +264,7 @@ function action(b) {
 function touch(b, x1,y1,x2,y2, m, svx, svy, thick, ev, mover) {
   const dx = x2-x1, dy = y2-y1, L = dx*dx+dy*dy;
   let u = L ? ((b.x-x1)*dx+(b.y-y1)*dy)/L : 0; u = u<0?0:u>1?1:u;
-  let nx = b.x-(x1+dx*u), ny = b.y-(y1+dy*u), d = Math.hypot(nx,ny); const r = R+thick;
+  let nx = b.x-(x1+dx*u), ny = b.y-(y1+dy*u), d = Math.hypot(nx,ny); const r = (b.r||R)+thick;
   if (d >= r || d === 0) return;
   nx /= d; ny /= d; b.x += nx*(r-d); b.y += ny*(r-d);
   const M = MAT[m]; if (m === 'x') { b.pop = 1; return; }
@@ -272,12 +272,12 @@ function touch(b, x1,y1,x2,y2, m, svx, svy, thick, ev, mover) {
   let rx = b.vx-svx, ry = b.vy-svy; const vn = rx*nx+ry*ny;
   b.hit = 1; if (ny < -.5) b.sand = m === 's';
   if (mover >= 0 && ny < -.7) b.cand = mover;
-  if ((m === 'g' && (b.fly > .06 || b.vx*nx+b.vy*ny < 0)) || (b.pw === 1 && b.fly > .06)) { b.vx = svx; b.vy = svy; b.stick = 1; b.nx = nx; b.ny = ny; if (mover >= 0) b.cand = mover; return; }
+  if ((m === 'g' && (b.fly > .06 || b.vx*nx+b.vy*ny < 0)) || ((b.pw === 1 || b.glue) && b.fly > .06)) { b.vx = svx; b.vy = svy; b.stick = 1; b.nx = nx; b.ny = ny; if (mover >= 0) b.cand = mover; return; }
   if (vn >= 0) return;
   let tx = -ny, ty = nx, vt = rx*tx+ry*ty, e = Math.min(.97, M.e*(m === 'b' ? 1 : b.me||1));
   if (b.pw === 2 && b.use > 0 && -vn > 60) { e = .98; b.use--; }
   if (-vn < 34) e = 0; else { vt *= 1-M.f*Math.min(1,-vn/200); if (-vn > 60) ev.push(['bounce', Math.min(1,-vn/600), m]); }
-  b.nx = nx; b.ny = ny; const fr = M.roll*(b.soap ? .06 : 1)*(b.mr||1)*Math.abs(b.ax*nx+b.ay*ny)*DT; vt = Math.abs(vt) <= fr ? 0 : vt-Math.sign(vt)*fr;
+  b.nx = nx; b.ny = ny; const fr = Math.max(Math.min(M.roll,.03),M.roll*(b.soap ? .06 : 1)*(b.mr||1))*Math.abs(b.ax*nx+b.ay*ny)*DT; vt = Math.abs(vt) <= fr ? 0 : vt-Math.sign(vt)*fr;
   const n2 = -vn*e; b.vx = svx+tx*vt+nx*n2; b.vy = svy+ty*vt+ny*n2;
 }
 
@@ -286,15 +286,16 @@ function step(w, b, t) {
   const ev = [];
   if (b.holed) return ev;
   if (b.rest) { if (b.on >= 0) { const p = movPos(w.mov[b.on], t); b.x = p[0]+b.ox; b.y = p[1]+b.oy; } return ev; }
-  b.fly += DT; b.hit = 0; b.stick = 0; b.cand = -1; b.pcd -= DT;
+  const B = b.r||R, air = !b.hit; b.fly += DT; b.hit = 0; b.stick = 0; b.cand = -1; b.pcd -= DT;
   b.ax = 0; b.ay = w.g*(b.mg||1)*(b.pw === 5 && b.fly < .8 ? .08 : 1); b.pop = 0;
   for (const p of w.pla) { const dx = p[0]-b.x, dy = p[1]-b.y, d = Math.hypot(dx,dy); if (d < p[3]) { const k = p[4]*(1-.55*d/p[3])/d; b.ax += dx*k; b.ay += dy*k; } if (p[5] && d < p[2]+4) b.pop = 2; }
   if (b.pw === 6) { const dx = w.cx-b.x, dy = w.cy-4-b.y, d = Math.hypot(dx,dy); if (d < 190 && d > 1) { b.ax += dx/d*1500; b.ay += dy/d*900; b.vx *= .994; } }
+  if (w.wind && air) b.ax += w.wind; if (w.mag) { const dx = w.cx-b.x, dy = w.cy-4-b.y, d = Math.hypot(dx,dy); if (d < 260 && d > 1) { b.ax += dx/d*620; b.ay += dy/d*420; } }
   b.vx += b.ax*DT; b.vy += b.ay*DT; if (w.drag) { b.vx *= 1-w.drag*DT; b.vy *= 1-w.drag*DT; }
   for (const f of w.fan) if (blowing(f,t) && b.x>f[0] && b.x<f[0]+f[2] && b.y>f[1] && b.y<f[1]+f[3]) { b.vx += f[4]*DT; b.vy += f[5]*DT; }
   b.x += b.vx*DT; b.y += b.vy*DT;
   for (const s of w.grid[Math.max(0,Math.floor(b.x/80))] || []) {
-    if (b.x < Math.min(s[0],s[2])-R || b.x > Math.max(s[0],s[2])+R || b.y < Math.min(s[1],s[3])-R || b.y > Math.max(s[1],s[3])+R) continue;
+    if (b.x < Math.min(s[0],s[2])-B || b.x > Math.max(s[0],s[2])+B || b.y < Math.min(s[1],s[3])-B || b.y > Math.max(s[1],s[3])+B) continue;
     touch(b, s[0],s[1],s[2],s[3], s[4], s[5]||0,0,0, ev, -1);
   }
   w.mov.forEach((m,i) => { const p = movPos(m,t), v = movVel(m,t), a = p[0]-m[2]/2, c = p[0]+m[2]/2, y = p[1]-m[3]/2, z = p[1]+m[3]/2;

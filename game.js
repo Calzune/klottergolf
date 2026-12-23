@@ -10,9 +10,12 @@ const PWN = ['','Lim','Gummi','Vingar','Broms','Komet','Magnet'], PWH = ['','Bol
 const SAB = ['Bläckplump','Skakis','Såphal boll'], SABH = ['skvätter bläck på din skärm!','gör dig skakis!','gör din boll såphal!'];
 const SHOUTS = [['Snyggt!','Nej!','Haha!','Skynda!'],['Snyggt!','Skit också!','Haha!','Skynda, jag är kissnödig!'],['Snyggt, tyvärr','Jag dör!','Vila i frid','Skynda, jag åldras']], PTS = [5,3,2,1];
 const MODES = [['slag','Minst slag','Alla spelar samtidigt. Lägst antal slag vinner.'],['race','Kapplöpning','Först i hål får 5 poäng, sedan 3, 2 och 1.'],['kaos','Kaos','Lägst antal slag vinner, men ni kan sabba för varandra. Stjärnor ger fler sabotage.']];
-const RULE0 = { b:0, s:1, n:9 }, rulesOf = o => ({ b:o && o.b ? 1 : 0, s:o && [0,1,2].includes(o.s) ? o.s : 1, n:o && [3,6,9].includes(o.n) ? o.n : 9 });
+const RULE0 = { b:0, s:1, n:9, h:0, l:0, t:1 }, rulesOf = o => ({ h:o && o.h ? 1 : 0, l:o && o.l ? 1 : 0, t:o && [0,1,2].includes(o.t) ? o.t : 1, b:o && o.b ? 1 : 0, s:o && [0,1,2].includes(o.s) ? o.s : 1, n:o && [3,6,9].includes(o.n) ? o.n : 9 });
 const okMode = m => m === 'cup' || MODES.some(q => q[0] === m), isCup = () => G.mode === 'cup';
-const waitS = () => W && Core.isGiant(W.h) ? 150 : 60;
+const waitS = () => (W && Core.isGiant(W.h) ? 150 : 60)*(G && G.o ? [.4,1,4][G.o.t] : 1);
+/* surprises: one odd thing for a whole hole, picked from the game id so every phone gets the same */
+const HAPPEN = [['Månlandning','Allt väger hälften',w => { w.g *= .5; }],['Storm','Vinden tar bollen i luften',(w,k) => { w.wind = k%2 ? 170 : -170; }],['Studsfest','Marken är av gummi',0,b => { b.me = (b.me||1)*1.65; }],['Såpgolv','Allt är halt',0,b => { b.mr = (b.mr||1)*.3; }],['Strömavbrott','Vem släckte?',w => { w.dark = 1; }],['Jätteboll','Bollen har ätit för mycket',w => { w.big = 1; },b => { b.r = 11; b.y -= 5; b.ly = b.y; }],['Magnethål','Hålet suger',w => { w.mag = 1; }],['Klister','Bollen fastnar där den landar',0,b => { b.glue = 1; }],['Guldrusch','Varje mynt är värt tre',w => { w.rich = 1; }]];
+function happens() { if (!G || !G.o || !G.o.h) return -1; const pick = (h) => { let q = 17+h*7919; for (const e of G.id) q = (Math.imul(q^(q>>>15),2246822519)+e.charCodeAt(0)*2654435)>>>0; return (q>>>9); }; let last = -1, k = -1; for (let h = 0; h <= G.hole; h++) { k = pick(h)%HAPPEN.length; if (k === last) k = (k+1)%HAPPEN.length; last = k; } return k; }
 const store = { get(k,d) { try { return JSON.parse(localStorage.getItem('kg.'+k)) ?? d; } catch { return d; } }, set(k,v) { try { localStorage.setItem('kg.'+k, JSON.stringify(v)); } catch {} } };
 
 /* ---------- the collection: what you own, wear and have done (kept in this browser) ---------- */
@@ -80,7 +83,8 @@ function plug() { const room = net.room, dead = () => { if (net.room === room) {
 function enter(code) { if (!code) return; if (net.room) net.room.close(); sig = ''; net.v = 0; net.lv = 0; net.sent = ''; net.t0 = Date.now()+Math.random(); net.code = code; net.state = 'wait'; net.room = Net.room(code); try { history.replaceState(null,'','?k='+code); } catch {} hello(); plug(); refresh(); }
 function leave() { if (!net.room) return; net.room.close(); net.room = null; net.code = ''; net.state = 'wait'; try { history.replaceState(null,'',location.pathname); } catch {} }
 let lock = null; const stayAwake = async () => { try { if (!document.hidden && navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); } catch {} }; document.addEventListener('visibilitychange',() => { if (lock) stayAwake(); });
-const hello = () => send({ in:1, n:me.name, c:me.ch, ht:gear.ht, cl:gear.cl, bl:gear.bl, tr:gear.tr, t0:net.t0 });
+const wins = () => { const n = store.get('night',{}); return n.c && n.c === net.code ? n.w|0 : 0; };
+const hello = () => send({ in:1, n:me.name, c:me.ch, ht:gear.ht, cl:gear.cl, bl:gear.bl, tr:gear.tr, t0:net.t0, w:wins() });
 const nn = (v, d = 0, lo = -1e5, hi = 1e5) => typeof v === 'number' && isFinite(v) ? Math.min(hi,Math.max(lo,v)) : d;
 const nums = a => Array.isArray(a) ? a.slice(0,9).map(v => v == null ? null : nn(v,0,0,9999)) : [];
 function people() { // everyone who pressed "Spela med kompisar", oldest first, each with a free figure
@@ -100,7 +104,7 @@ function adopt(g) {
   if (G && G.id === g.id && G.hole === g.hole && G.ph === g.ph) return;
   const fresh = !G || G.id !== g.id, move = fresh || G.hole !== g.hole;
   G = { id:g.id, course:g.course, mode:g.mode, hole:g.hole, ph:g.ph, o:rulesOf(g.o) };
-  if (fresh) { const old = store.get('run',null); P = [Object.assign(newPlayer('me',me.name,me.ch),kitOf())]; cur = 0; if (old && old.id === G.id) Object.assign(P[0], { sc:old.sc, tm:old.tm, inv:old.inv }); }
+  if (fresh) { const old = store.get('run',null); P = [Object.assign(newPlayer('me',me.name,me.ch),kitOf())]; cur = 0; if (old && old.id === G.id) Object.assign(P[0], { sc:old.sc, tm:old.tm, inv:old.inv, aw:old.aw }); }
   if (move && g.ph !== 'end') loadHole();
   if (g.ph === 'end') showBoard(true);
   syncRemote();
@@ -120,13 +124,13 @@ function syncRemote() {
   if (!G || kind !== 'net' || !P.length) return;
   const l = people(), old = new Map(P.map(p => [p.key,p])), self = P[0], out = [self]; for (const q of l) if (q.self) self.peer = q.peer;
   for (const q of l) {
-    if (q.self) { self.key = 'me'; self.ch = q.ch; self.name = q.name; self.peer = q.peer; continue; }
+    if (q.self) { self.key = 'me'; self.ch = q.ch; self.name = q.name; self.peer = q.peer; self.tg = q.d.tg === 1 ? 1 : 0; continue; }
     if (q.d.j !== G.id) continue;
     const p = old.get(q.peer) || { key:q.peer, remote:true, swing:9 }, b = Array.isArray(q.d.b) ? q.d.b : [];
     p.ch = q.ch; p.name = q.name; for (const [a,b] of [['hat','ht'],['cl','cl'],['bl','bl'],['tr','tr']]) p[a] = nn(q.d[b],0,0,SETS[b].items.length-1)|0;
     if (p.done === false && q.d.dn && q.d.hi === G.hole && p.hi === G.hole && W) { confetti(W.cx,W.cy-10,40); word(q.name+' klar!',W.cx,W.cy-120,CH[q.ch].col); }
     const kk = Array.isArray(q.d.k) ? q.d.k[1] : 0; if (kk !== p.kk) { if (p.kk !== undefined && kk && G.mode === 'kaos' && q.d.hi === G.hole) hitBy(q.name, nn(q.d.k[0],0,0,2)|0); p.kk = kk; }
-    p.sc = nums(q.d.sc); p.tm = nums(q.d.tm); p.hi = q.d.hi; p.done = !!q.d.dn; p.st = nn(q.d.st,0,0,99);
+    p.sc = nums(q.d.sc); p.tm = nums(q.d.tm); p.hi = q.d.hi; p.done = !!q.d.dn; p.st = nn(q.d.st,0,0,99); p.aw = Array.isArray(q.d.aw) ? Array.from({ length:6 },(_,i) => nn(q.d.aw[i],0,0,9999)|0) : null; p.tg = q.d.tg === 1 ? 1 : 0;
     if (p.hi === G.hole && b.length >= 5) { p.tx = nn(b[0]); p.ty = nn(b[1]); p.fx = nn(b[2]); p.fy = nn(b[3]); p.dir = b[4] < 0 ? -1 : 1; p.rot = nn(b[5],0,-4,4); if (p.x === undefined || p.lh !== G.hole) { p.x = p.tx; p.y = p.ty; p.lh = G.hole; } }
     if (nn(q.d.sh) !== p.sh) { if (p.sh !== undefined && q.d.sh) p.swing = 0; p.sh = nn(q.d.sh); }
     p.rr = q.d.r === 1 || q.d.r === true; { const L = Array.isArray(q.d.kn) ? q.d.kn.filter(k => Array.isArray(k) && Number.isSafeInteger(k[1])).slice(0,4) : [], was = p.kn; p.kn = L.reduce((a,k) => Math.max(a,k[1]),was||0);
@@ -138,7 +142,7 @@ function syncRemote() {
 }
 function publish(now) { // own state, about 12 times a second and only when it changed
   if (kind !== 'net' || !net.room || !G || now-net.at < 80) return;
-  const p = P[0], b = p.ball, r = Math.round, s = { j:G.id, hi:G.hole, b:[r(b.x),r(b.y),r(p.fx),r(p.fy),p.dir,r((p.rot||0)*50)/50], st:p.st, r:b.rest?1:0, dn:p.done?1:0, sc:p.sc, tm:p.tm, sh:p.shots|0 }, k = JSON.stringify(s);
+  const p = P[0], b = p.ball, r = Math.round, s = { j:G.id, hi:G.hole, b:[r(b.x),r(b.y),r(p.fx),r(p.fy),p.dir,r((p.rot||0)*50)/50], st:p.st, r:b.rest?1:0, dn:p.done?1:0, sc:p.sc, tm:p.tm, sh:p.shots|0, aw:p.aw }, k = JSON.stringify(s);
   if (k !== net.sent) { net.sent = k; net.at = now; send(s); }
 }
 
@@ -154,37 +158,38 @@ function holesOf(g) { // the mixed course is shuffled from the game id, so every
 const themeOf = h => h.theme ?? COURSES.find(x => x.holes.includes(h)).theme;
 const course = () => ({ name:nameOf(G.course), holes:holesOf(G) }), hole = () => holesOf(G)[G.hole];
 function loadHole() {
-  W = Core.build(hole()); W.th = themeOf(hole()); clock = 0; blots = []; wobble = 0; slow = 0; shake = 0; start = Core.isGiant(W.h) ? 3.6 : 2; firstDone = 0; boardAt = 0; aim = keyAim = null; overview = 2; parts = []; starTaken = {}; acc = 0; rep = null; repAt = 0; repOf = null; $('hud').classList.remove('off');
-  P.forEach(p => { if (p.remote) return; p.ball = Core.ball(W); p.shoved = 0; p.sep = {}; if (G.o && G.o.s !== 1) p.inv = G.o.s ? [0,3,3,3,3,3,3] : [0,0,0,0,0,0,0]; { const a = SETS.cl.items[p.cl], b = SETS.bl.items[p.bl]; for (const k of ['mv','mg','me','mr']) p.ball[k] = (a[k]||1)*(b[k]||1); } p.st = 0; p.done = p.sc[G.hole] != null; p.fx = W.h.tee; p.fy = W.ty; p.dir = W.cx > W.h.tee ? 1 : -1; p.pw = 0; p.rot = 0; p.soap = 0; p.trail = []; if (G.mode === 'kaos' && p.sab < 0) p.sab = Math.floor(Math.random()*3); p.swing = 9; p.joy = 0; p.bub = null; p.rec = []; });
-  cur = 0; camx = W.h.w/2; camy = 300; camz = .1; show('game'); say(isCup() && G.hole%3 === 0 ? `Etapp ${G.hole/3+1} av 3: ${COURSES[CUPS[G.course-CUP0].ws[G.hole/3]].name}` : G.course === DAILY ? 'Dagens hål: '+hole().name : `Hål ${G.hole+1}: ${hole().name}`, 1900); hud();
-  if (kind === 'local') setTimeout(() => G && screen === 'game' && P.length > 1 && say(P[cur].name+' börjar'), start*1000+100);
+  W = Core.build(hole()); W.th = themeOf(hole()); { const k = window.__happen ?? happens(); W.hap = k; if (k >= 0 && HAPPEN[k][2]) HAPPEN[k][2](W,G.id.charCodeAt(1)+G.hole); } clock = 0; blots = []; wobble = 0; slow = 0; shake = 0; start = Core.isGiant(W.h) ? 3.6 : 2; firstDone = 0; boardAt = 0; aim = keyAim = null; overview = 2; parts = []; starTaken = {}; acc = 0; rep = null; repAt = 0; repOf = null; $('hud').classList.remove('off');
+  P.forEach(p => { if (p.remote) return; p.ball = Core.ball(W); p.shoved = 0; p.sep = {}; if (G.o && G.o.s !== 1) p.inv = G.o.s ? [0,3,3,3,3,3,3] : [0,0,0,0,0,0,0]; { const a = SETS.cl.items[p.cl], b = SETS.bl.items[p.bl]; for (const k of ['mv','mg','me','mr']) p.ball[k] = kind === 'solo' ? (a[k]||1)*(b[k]||1) : 1; /* with friends clubs and balls are only looks: everyone starts equal */ } if (W.hap >= 0 && HAPPEN[W.hap][3]) HAPPEN[W.hap][3](p.ball); p.st = 0; p.done = p.sc[G.hole] != null; p.fx = W.h.tee; p.fy = W.ty; p.dir = W.cx > W.h.tee ? 1 : -1; p.pw = 0; p.rot = 0; p.soap = 0; p.trail = []; if (G.mode === 'kaos' && p.sab < 0) p.sab = Math.floor(Math.random()*3); p.swing = 9; p.joy = 0; p.bub = null; p.rec = []; });
+  cur = 0; camx = W.h.w/2; camy = 300; camz = .1; show('game'); say(isCup() && G.hole%3 === 0 ? `Etapp ${G.hole/3+1} av 3: ${COURSES[CUPS[G.course-CUP0].ws[G.hole/3]].name}` : G.course === DAILY ? 'Dagens hål: '+hole().name : `Hål ${G.hole+1}: ${hole().name}`, 1900); if (W.hap >= 0) { const w = W; setTimeout(() => W === w && screen === 'game' && (say(HAPPEN[w.hap][0]+'! '+HAPPEN[w.hap][1],2400), SFX.fanfare()),1950); } hud();
+  if (kind === 'local') setTimeout(() => G && screen === 'game' && P.length > 1 && say(P[cur].name+' börjar'), start*1000+(W.hap >= 0 ? 1300 : 100));
 }
 function finish(p, strokes) {
   if (p.done) return; p.done = true; p.st = strokes; p.sc[G.hole] = strokes; p.tm[G.hole] = p.ball.holed ? Math.max(0,Math.round((clock-start)*10)/10) : null;
   if (!G.lv) for (let i = 0; i < G.hole; i++) { p.sc[i] ??= MAXS; p.tm[i] ??= null; }
-  if (kind === 'net') store.set('run', { id:G.id, sc:p.sc, tm:p.tm, inv:p.inv });
+  if (kind === 'net') store.set('run', { id:G.id, sc:p.sc, tm:p.tm, inv:p.inv, aw:p.aw });
 }
 const NAMES = { '-3':'Albatross!', '-2':'Eagle!', '-1':'Birdie!', 0:'Par', 1:'Bogey', 2:'Dubbelbogey' };
 function events(p, ev) {
   const b = p.ball;
   for (const e of ev) {
-    if (e[0] === 'bounce') { if (p.bl === 14 && e[1] > .15 && hum) SFX.fart(e[1]*.6); else SFX.bounce(e[1]); b.sq = Math.min(1,e[1]*1.3); const m = e[2];
+    if (e[0] === 'bounce') { if (p.bl === 14 && e[1] > .15 && hum) SFX.fart(e[1]*.6); else SFX.bounce(e[1]); tally(p,5); b.sq = Math.min(1,e[1]*1.3); const m = e[2];
       if (e[1] > .2) { puff(b.x,b.y,m === 's' ? 14 : 3+e[1]*8,{ s:'#ffd873', i:'#dff6ff', b:'#ff6fb5' }[m] || TH[W.th].hatch); if (m === 'i' || W.th === 4) shards(b.x,b.y,6); }
       if (m === 'b' && e[1] > .3) { ring(b.x,b.y,'#ff6fb5',60); word('BOING',b.x,b.y-40,'#ff6fb5'); }
       if (e[1] > .75) { shake = Math.max(shake,7*e[1]); ring(b.x,b.y,'#fff',46); if (m !== 'b') word(H(['PANG','DUNS','KRASCH'],['PANG','PLATT','KRASCH'],['KNAK','RIP','KRASCH'])[Math.random()*3|0],b.x,b.y-40,'#ff3d2e'); buzz(20); } }
     if (e[0] === 'portal') { SFX.portal(); for (const q of W.por) { ring(q[0],q[1],'#b78bff',90); ring(q[2],q[3],'#b78bff',90); } flash = .25; p.trail = []; }
     if (e[0] === 'boost') { SFX.boom(); if (first(p)) bump('boost'); shake = 11; buzz(40); blast(e[1],e[2],b.vx,b.vy); ring(e[1],e[2],'#ffd21f',120); word('BOOM!',e[1],e[2]-60,'#ff7a1a'); }
-    if (e[0] === 'water') { const hot = W.th === 5; if (first(p)) bump('splash'); if (hot) { SFX.pop(); blast(e[1],e[2],0,-420); shake = 7; } else { SFX.water(); splash(e[1],e[2]); } word(hot ? 'FRÄÄÄS!' : 'PLUMS!',e[1],e[2]-50,hot ? '#ffd21f' : '#5fb7ff'); lost(p,(hot ? H('Hett!','Rumpan brinner!','Kremerad!') : H('Plums!','Blubb i brallan!','Bollen sover med fiskarna.'))+' Ett extra slag'); }
+    if (e[0] === 'water') { const hot = W.th === 5; if (first(p)) bump('splash'); tally(p,1); if (hot) { SFX.pop(); blast(e[1],e[2],0,-420); shake = 7; } else { SFX.water(); splash(e[1],e[2]); } word(hot ? 'FRÄÄÄS!' : 'PLUMS!',e[1],e[2]-50,hot ? '#ffd21f' : '#5fb7ff'); lost(p,(hot ? H('Hett!','Rumpan brinner!','Kremerad!') : H('Plums!','Blubb i brallan!','Bollen sover med fiskarna.'))+' Ett extra slag'); }
     if (e[0] === 'pop') { SFX.pop(); shake = 9; shards(e[1],e[2],18); ring(e[1],e[2],'#ff3d2e',80); word('POFF!',e[1],e[2]-46,'#ff3d2e'); lost(p,H('Aj, spetsigt!','Aj, rakt i skinkan!','Rakt genom hjärtat!')+' Ett extra slag'); }
     if (e[0] === 'hole') { SFX.suck(); shake = 6; for (let i = 0; i < 4; i++) ring(e[1],e[2],'#ff5fae',150-i*30,-1); word('SLUUURP',e[1],e[2]-60,'#ff5fae'); lost(p,H('Uppslukad!','Rymden rapade!','Borta för evigt!')+' Ett extra slag'); }
     if (e[0] === 'rest') rested(p);
-    if (e[0] === 'holed') { const shoved = p.shoved; if (shoved) { p.st = Math.max(1,p.st); p.shoved = 0; word('INKNUFFAD!',W.cx,W.cy-175,'#ff6fb5'); } const one = p.st === 1 && !shoved, good = p.st <= hole().par, w = W; SFX.hole(); p.fx = W.cx-26; p.fy = W.cy; p.rot = 0; p.joy = 1; confetti(W.cx,W.cy-10,one ? 150 : good ? 90 : 40); ring(W.cx,W.cy,'#ffd21f',130); slow = calm ? 0 : .5; shake = 6; flash = good ? .5 : .2; buzz(one ? [60,40,60,40,120] : 50);
+    if (e[0] === 'holed') { const shoved = p.shoved; if (shoved) { p.st = Math.max(1,p.st); p.shoved = 0; word('INKNUFFAD!',W.cx,W.cy-175,'#ff6fb5'); } if (!shoved) { p.aw = p.aw || [0,0,0,0,0,0]; p.aw[3] = Math.max(p.aw[3],Math.round(Math.abs(W.cx-b.lx)/20)); } const one = p.st === 1 && !shoved, good = p.st <= hole().par, w = W; SFX.hole(); p.fx = W.cx-26; p.fy = W.cy; p.rot = 0; p.joy = 1; confetti(W.cx,W.cy-10,one ? 150 : good ? 90 : 40); ring(W.cx,W.cy,'#ffd21f',130); slow = calm ? 0 : .5; shake = 6; flash = good ? .5 : .2; buzz(one ? [60,40,60,40,120] : 50);
       if (one || p.st < hole().par) for (let i = 0; i < 6; i++) setTimeout(() => W === w && firework(w.cx+(Math.random()-.5)*500,w.cy-160-Math.random()*220), 250+i*260);
       const pre = G.lv ? scoreIn(G.course) : 0; finish(p, Math.min(p.st,MAXS)); record(p); if (G.lv) G.pre = pre; say(one ? H('Hole in one!','Hole in one! Sjukt fräckt!','Hole in one! Dödligt bra!') : NAMES[p.st-hole().par] || `I hål på ${p.st}`, 2000);
       if (replays && !calm && (one || p.st < hole().par || good && Math.hypot(p.f0[0]-W.cx,p.f0[1]-W.cy) > 620) && p.rec.length > 30) { p.rec.push([b.x,b.y,clock,p.spin||0]); repOf = p; repAt = performance.now()+1500; }
       const prize = (one ? 25 : p.st < hole().par ? 12 : good ? 7 : 4)+(Core.isGiant(W.h) ? 8 : 0); pay(prize); word('+'+prize+' mynt',W.cx,W.cy-130,'#ffd21f'); if (first(p)) { bump('holes'); if (one || Math.hypot(b.lx-W.cx,b.ly-W.cy) > 450) { bump('hio'); if (!one) word('DRÖMSLAG!',W.cx,W.cy-175,'#5fe0ff'); } if (p.st < hole().par) bump('birdie'); } if (shoved && p !== mine()) hud(); else after(p); }
   }
 }
+const tally = (p,i,n = 1) => { p.aw = p.aw || [0,0,0,0,0,0]; p.aw[i] += n; };
 function lost(p, t) { if (p.shoved) t = H('Knuffad! Inget extra slag','Knuffad i skiten! Inget extra slag','Mördad av en kompis! Inget extra slag'); else p.st++; p.trail = []; say(t); rested(p); }
 const first = p => p === P[0]; // challenges count for the phone's owner
 function hitBy(name, k) {
@@ -192,9 +197,9 @@ function hitBy(name, k) {
   if (k === 0) for (let i = 0; i < 7; i++) blots.push({ x:Math.random(), y:.1+Math.random()*.8, r:.1+Math.random()*.13, s:i*13, t:0 });
   if (k === 1) wobble = clock+12; if (k === 2) P[0].soap = 1;
 }
-let sabN = Date.now(); function sabotage() { const p = P[0]; if (!G || p.sab < 0) return; send({ k:[p.sab,++sabN] }); say(SAB[p.sab]+' skickad!'); SFX.sab(); p.sab = -1; hud(); }
+let sabN = Date.now(); function sabotage() { const p = P[0]; if (!G || p.sab < 0) return; send({ k:[p.sab,++sabN] }); tally(p,4); say(SAB[p.sab]+' skickad!'); SFX.sab(); p.sab = -1; hud(); }
 function rested(p) {
-  const b = p.ball, tilt = b.on < 0 && Math.abs(b.nx) > .12; p.rot = tilt ? Math.atan2(b.nx,-b.ny) : 0; p.fx = tilt ? b.x-b.nx*Core.R : b.x; p.fy = tilt ? b.y-b.ny*Core.R : b.y+Core.R; p.dir = W.cx >= b.x ? 1 : -1; p.pw = 0;
+  const b = p.ball, far = Math.round(Math.abs(b.x-b.lx)/20); if (!p.shoved) { p.aw = p.aw || [0,0,0,0,0,0]; p.aw[3] = Math.max(p.aw[3],far); } const tilt = b.on < 0 && Math.abs(b.nx) > .12; p.rot = tilt ? Math.atan2(b.nx,-b.ny) : 0; p.fx = tilt ? b.x-b.nx*Core.R : b.x; p.fy = tilt ? b.y-b.ny*(b.r||Core.R) : b.y+(b.r||Core.R); p.dir = W.cx >= b.x ? 1 : -1; p.pw = 0;
   if (p.shoved) { p.shoved = 0; return hud(); }
   if (p.st >= MAXS) { finish(p, MAXS); say(H(`Max ${MAXS} slag`,`Max ${MAXS} slag. Skyll på vinden`,`Dödförklarad efter ${MAXS} slag`)); } after(p);
 }
@@ -209,14 +214,14 @@ function fire(ang, pow) {
   Core.shoot(b, ang, pow, p.pw); if (p.pw > 2) say(PWH[p.pw],1800); SFX.hit(pow); if (p.cl === 7) SFX.chord(); if (p.cl === 13) SFX.honk(); if (p.ch === 16 && hum) SFX.fart(.4); if (p.cl === 9) shards(b.x,b.y,8); if (p.soap) { b.soap = 1; p.soap = 0; } p.trail = []; puff(b.x,b.y+4,6+pow*12,TH[W.th].hatch); if (pow > .85) { ring(b.x,b.y,'#fff',50); shake = 4; } if (p.pw === 5) SFX.boom(); buzz(15); hud();
 }
 /* balls that knock each other (a lobby rule). The phone whose ball moves decides, and tells the other phone how hard its ball was hit */
-const TOUCH = 18; let kn = [], knN = Date.now();
-function shove(q, vx, vy) { const b = q.ball; if (!b || q.done) return; if (b.rest) { Object.assign(b,{ lx:b.x, ly:b.y, lon:b.on, lox:b.ox, loy:b.oy, rest:false, on:-1, still:0, fly:0, pcd:0, vx:0, vy:0, pw:0, use:0 }); q.shoved = 1; q.rec = []; q.f0 = [q.fx,q.fy,q.rot,q.dir]; q.trail = []; q.sep = {}; if (q === mine()) { aim = keyAim = charge = null; hold = 0; } } b.vx += vx; b.vy += vy-30; if (q === P[0]) buzz(40); hud(); }
+const touchD = () => W.big ? 24 : 18; let kn = [], knN = Date.now();
+function shove(q, vx, vy) { const b = q.ball; if (!b || q.done) return; if (b.rest) { Object.assign(b,{ lx:b.x, ly:b.y, lon:b.on, lox:b.ox, loy:b.oy, rest:false, on:-1, still:0, fly:0, pcd:0, vx:0, vy:0, pw:0, use:0 }); q.shoved = 1; tally(q,2); q.rec = []; q.f0 = [q.fx,q.fy,q.rot,q.dir]; q.trail = []; q.sep = {}; if (q === mine()) { aim = keyAim = charge = null; hold = 0; } } b.vx += vx; b.vy += vy-30; if (q === P[0]) buzz(40); hud(); }
 function clank(x, y, v) { SFX.bounce(1); ring(x,y,'#fff',46); word(H('KLONK!','KLONK!','KROSS!'),x,y-40,'#ffd21f'); shake = Math.max(shake,Math.min(9,v/60)); }
 function collide(q) {
   const a = q.ball; q.sep = q.sep || {};
   for (const o of P) { if (o === q || o.done || !o.st || !q.st || (o.remote && (o.hi !== G.hole || !o.rr || o.tx === undefined || clock < (o.ghost||0)))) continue;
-    const X = o.remote ? o.tx : o.ball.x, Y = o.remote ? o.ty : o.ball.y, dx = X-a.x, dy = Y-a.y, d = Math.hypot(dx,dy); if (d > TOUCH+6) { q.sep[o.key] = 1; continue; } if (d >= TOUCH || !d || !q.sep[o.key]) continue;
-    const nx = dx/d, ny = dy/d, still = o.remote || o.ball.rest, v = (a.vx-(still ? 0 : o.ball.vx))*nx+(a.vy-(still ? 0 : o.ball.vy))*ny; if (v < 25) continue; q.sep[o.key] = 0; const k = v*.94; a.vx -= k*nx; a.vy -= k*ny; clank((a.x+X)/2,(a.y+Y)/2,v);
+    const X = o.remote ? o.tx : o.ball.x, Y = o.remote ? o.ty : o.ball.y, dx = X-a.x, dy = Y-a.y, d = Math.hypot(dx,dy); if (d > touchD()+6) { q.sep[o.key] = 1; continue; } if (d >= touchD() || !d || !q.sep[o.key]) continue;
+    const nx = dx/d, ny = dy/d, still = o.remote || o.ball.rest, v = (a.vx-(still ? 0 : o.ball.vx))*nx+(a.vy-(still ? 0 : o.ball.vy))*ny; if (v < 25) continue; q.sep[o.key] = 0; if (still) tally(q,0); const k = v*.94; a.vx -= k*nx; a.vy -= k*ny; clank((a.x+X)/2,(a.y+Y)/2,v);
     if (o.remote) { o.ghost = clock+.6; kn = [...kn,[o.key,++knN,Math.round(k*nx),Math.round(k*ny),G.hole]].slice(-4); send({ kn }); } else shove(o,k*nx,k*ny); } }
 const canPlay = () => { const p = mine(); return screen === 'game' && G && p && !p.done && p.ball.rest && clock >= start && !rep && !repAt; };
 function checkEnd() {
@@ -236,6 +241,10 @@ function points(p, i) { // cup: rank by strokes on hole i. Race: by time
 }
 const byPts = () => G.mode === 'race' || isCup();
 const total = p => { let s = 0; for (let i = 0; i <= G.hole; i++) s += byPts() ? points(p,i) : (p.sc[i] ?? MAXS); return s; };
+const LAG = [['Röd','#ff5a4a'],['Blå','#4aa3ff']], teamsOn = () => !!(G && G.o && G.o.l && !isCup() && kind !== 'solo' && P.length > 1), teamOf = p => kind === 'net' ? p.tg|0 : P.indexOf(p)%2;
+const teamTot = t => { const l = P.filter(p => teamOf(p) === t); return l.length ? l.reduce((a,p) => a+total(p),0)/l.length : null; }, teamWin = () => { const a = teamTot(0), b = teamTot(1); return a === null || b === null || a === b ? -1 : (a < b) === !byPts() ? 0 : 1; }, dec = v => String(Math.round(v*10)/10).replace('.',',');
+const PRIZE = [['Krocktjuven',0,v => `knuffade ${v} bollar`],['Badkrukan',1,v => `${v} plums`],['Offret',2,v => `blev knuffad ${v} gånger`],['Kanonen',3,v => `längsta slaget, ${v} meter`],['Sabotören',4,v => `${v} sabotage`],['Studsbollen',5,v => `${v} studsar`]];
+function prizes() { if (P.length < 2) return []; const out = [], had = {}; for (const i of [0,2,1,4,3,5]) { const [t,k,f] = PRIZE[i], l = [...P].sort((a,b) => ((b.aw||[])[k]|0)-((a.aw||[])[k]|0)), v = (l[0].aw||[])[k]|0; if (v < (k === 5 ? 10 : k === 3 ? 20 : 1) || v === ((l[1].aw||[])[k]|0) || had[l[0].key] > 1) continue; had[l[0].key] = (had[l[0].key]||0)+1; out.push(`<span><i style="background:${CH[l[0].ch].col}"></i><b>${t}</b> ${esc(l[0].name)}, ${f(v)}</span>`); } return out.slice(0,4); }
 function ranked() { return [...field()].sort((a,b) => (byPts() ? total(b)-total(a) : total(a)-total(b)) || a.ch-b.ch); }
 const placeOf = p => 1+field().filter(q => byPts() ? total(q) > total(p) : total(q) < total(p)).length, MEDAL = ['','Guld','Silver','Brons'];
 let autoAt = 0;
@@ -244,7 +253,7 @@ function reward() { // once per finished round
   if (G.course === DAILY) { got = 0; if (all) { const day = Core.dayNow(), o = store.get('daily',{}), was = o.d === day ? o.b : 0; if (!was) { got += 60; bump('daily'); } if (p.sc[0] < hole().par && !(was && was < hole().par)) got += 40; if (!was || p.sc[0] < was) { store.set('daily',{ d:day, b:p.sc[0] }); G.rec = 1; } } }
   else if (isCup()) { const k = placeOf(p), o = store.get('cups',{}), i = G.course-CUP0; got = [0,150,80,50,20][k]; if (k < 4 && (!o[i] || k < o[i])) { o[i] = k; store.set('cups',o); } if (k === 1) bump('gold'); }
   else if (all) { got += 40; if (G.course < MIX && n === 9) bump('clr'+G.course); }
-  if (kind === 'net' && P.length > 1 && P.every(q => q === p || (byPts() ? total(q) <= total(p) : total(q) >= total(p)))) { got += 40; bump('wins'); } pay(got); G.got = got; }
+  if (kind === 'net' && P.length > 1 && (teamsOn() ? teamWin() === teamOf(p) : P.every(q => q === p || (byPts() ? total(q) <= total(p) : total(q) >= total(p))))) { got += 40; bump('wins'); const n = store.get('night',{}); store.set('night',{ c:net.code, w:(n.c === net.code ? n.w|0 : 0)+1 }); send({ w:wins() }); } pay(got); G.got = got; }
 function showBoard(end) { if (end) { G.ph = 'end'; reward(); if (isCup()) SFX.fanfare(); const w = W; for (let i = 0; i < 9; i++) setTimeout(() => w && W === w && firework(camx+(Math.random()-.5)*vw/camz*.8,camy-Math.random()*vh/camz*.4), i*320); } autoAt = performance.now()+15000; show('board'); drawBoard(); }
 function levelDone() { // solo level: hand out stars, open worlds
   const p = P[0], w = G.course, h = G.hole, was = maskOf(w,h), clear = cleared(w), got = p.ball.holed ? 1|(p.st <= hole().par ? 2 : 0)|(W.star.every((_,i) => starTaken['0:'+i]) ? 4 : 0) : 0;
@@ -263,9 +272,10 @@ function drawBoard() {
     $('bNext').hidden = !nx; $('bNext').textContent = nx && nx[0] !== G.course ? 'Till '+COURSES[nx[0]].name : 'Nästa bana'; $('bAgain').textContent = 'Försök igen'; $('bAgain').classList.toggle('go',!nx); return; }
   $('bNext').hidden = false; $('bAgain').classList.remove('go'); $('bAgain').textContent = 'Försök igen';
   const lastH = G.hole === course().holes.length-1, r = ranked(), pt = byPts(), best = r.filter(p => total(p) === total(r[0])), day = G.course === DAILY;
-  $('oT').textContent = !end ? `Hål ${G.hole+1} klart` : day && P.length === 1 ? (P[0].tm[0] == null ? 'Nästan!' : `Dagens hål på ${P[0].sc[0]} slag`) : P.length === 1 && isCup() ? (placeOf(P[0]) < 4 ? `${MEDAL[placeOf(P[0])]} i ${course().name}!` : 'Fyra. Pallen väntar') : P.length === 1 ? 'Banan klar!' : best.length > 1 ? 'Oavgjort!' : `${r[0].name} vinner!`;
+  $('oT').textContent = !end ? `Hål ${G.hole+1} klart` : day && P.length === 1 ? (P[0].tm[0] == null ? 'Nästan!' : `Dagens hål på ${P[0].sc[0]} slag`) : P.length === 1 && isCup() ? (placeOf(P[0]) < 4 ? `${MEDAL[placeOf(P[0])]} i ${course().name}!` : 'Fyra. Pallen väntar') : P.length === 1 ? 'Banan klar!' : teamsOn() ? (teamWin() < 0 ? 'Oavgjort!' : `Lag ${LAG[teamWin()][0]} vinner!`) : best.length > 1 ? 'Oavgjort!' : `${r[0].name} vinner!`;
   $('oP').textContent = end && day ? `${G.rec ? 'Nytt rekord för dagen! ' : ''}${G.got ? `Du fick ${G.got} mynt.` : `Ditt rekord i dag: ${store.get('daily',{}).b || 'inget än'}.`}` : end && G.got ? `Du fick ${G.got} mynt för rundan. Du har ${coins}.` : isCup() ? `${course().name}, etapp ${Math.floor(G.hole/3)+1} av 3` : `${course().name}, par ${course().holes.slice(0,G.hole+1).reduce((a,h) => a+h.par,0)} hittills`;
-  $('oL').innerHTML = r.map(p => { const s = p.sc[G.hole] ?? MAXS; return `<div><i style="background:${CH[p.ch].col}"></i><b>${esc(p.name)}</b><small>${end ? '' : G.mode === 'race' ? (p.tm[G.hole] != null ? esc(p.tm[G.hole])+' s' : 'inte i hål') : esc(s)+' slag'+(pt ? `, +${points(p,G.hole)}` : '')}</small><span class="num">${esc(total(p))}${pt ? ' p' : ''}</span></div>`; }).join('');
+  { const z = end ? prizes() : []; $('oA').hidden = !z.length; $('oA').innerHTML = z.join(''); $('oG').hidden = !teamsOn(); if (teamsOn()) $('oG').innerHTML = LAG.map(([n,col],t) => `<span style="color:${col}">Lag ${n} <b>${teamTot(t) === null ? '0' : dec(teamTot(t))}</b></span>`).join('<small>snitt per spelare</small>'); }
+  $('oL').innerHTML = r.map(p => { const s = p.sc[G.hole] ?? MAXS; return `<div><i style="background:${CH[p.ch].col}"></i><b${teamsOn() ? ` style="color:${LAG[teamOf(p)][1]}"` : ''}>${esc(p.name)}</b><small>${end ? '' : G.mode === 'race' ? (p.tm[G.hole] != null ? esc(p.tm[G.hole])+' s' : 'inte i hål') : esc(s)+' slag'+(pt ? `, +${points(p,G.hole)}` : '')}</small><span class="num">${esc(total(p))}${pt ? ' p' : ''}</span></div>`; }).join('');
   $('bNext').textContent = end ? 'Ny runda' : lastH ? 'Se resultatet' : 'Nästa hål';
 }
 function podium(t) { // the three best on their steps
@@ -278,8 +288,8 @@ function next() {
   const g = { ...G }; if (g.hole === course().holes.length-1) g.ph = 'end'; else g.hole++;
   if (kind === 'net') pushGame(g); else { G = g; g.ph === 'end' ? showBoard(true) : loadHole(); }
 }
-function quitGame() { G = null; W = null; P = []; net.sent = ''; if (kind === 'net') send({ j:null, hi:null, b:null, st:null, dn:null, sc:null, tm:null, sh:null, r:null }); }
-function toMenu() { quitGame(); if (kind === 'net') send({ in:null, g:null, e:null, n:null, c:null, t0:null, ht:null, cl:null, bl:null, tr:null, k:null, kn:null, lb:null }); if (WEB) leave(); kind = 'solo'; net.v = 0; show('menu'); }
+function quitGame() { G = null; W = null; P = []; net.sent = ''; if (kind === 'net') send({ j:null, hi:null, b:null, st:null, dn:null, sc:null, tm:null, sh:null, r:null, aw:null }); }
+function toMenu() { quitGame(); if (kind === 'net') send({ in:null, g:null, e:null, n:null, c:null, t0:null, ht:null, cl:null, bl:null, tr:null, k:null, kn:null, lb:null, tg:null, w:null }); if (WEB) leave(); kind = 'solo'; net.v = 0; show('menu'); }
 
 function playLevel(w, h) { kind = 'solo'; P = [Object.assign(newPlayer('l0',me.name,me.ch),kitOf(),{ inv:bag() })]; G = { id:Math.random().toString(36).slice(2,10), course:w, mode:'slag', hole:h, ph:'play', lv:1 }; loadHole(); }
 const bag = () => { const a = store.get('inv',null); return Array.isArray(a) && a.length === 7 ? a.map(v => nn(v,0,0,99)|0) : [0,3,3,3,3,3,3]; };
@@ -302,7 +312,7 @@ function opts() { const seg = (id,l,k,f) => btns(id,l,i => { f(i); opts(); },k);
   seg('oM',['Allt ljud','Utan musik','Tyst'],muted ? 2 : music ? 0 : 1,i => { muted = i === 2; music = i === 0; store.set('mute',muted); store.set('music',music); }); seg('oR',['På','Av'],replays ? 0 : 1,i => { replays = !i; store.set('rep',replays); }); }
 
 /* ---------- screens ---------- */
-function show(s) { screen = s; for (const k of ['menu','setup','board','shop','map','opts']) $(k).hidden = k !== s; $('hud').hidden = s !== 'game'; $('pause').hidden = true; $('pw').hidden = true; if (s === 'menu') menuTxt(); if (s === 'map') map(); if (s === 'opts') opts(); $('hud').classList.remove('off'); if (s === 'game') hud(); }
+function show(s) { screen = s; $('qr').hidden = true; for (const k of ['menu','setup','board','shop','map','opts']) $(k).hidden = k !== s; $('hud').hidden = s !== 'game'; $('pause').hidden = true; $('pw').hidden = true; if (s === 'menu') menuTxt(); if (s === 'map') map(); if (s === 'opts') opts(); $('hud').classList.remove('off'); if (s === 'game') hud(); }
 const btns = (id, items, on, val) => { const e = $(id); e.innerHTML = items.map((t,i) => `<button type="button" aria-pressed="${i === val}">${esc(t)}</button>`).join(''); [...e.children].forEach((b,i) => b.onclick = () => { on(i); refresh(); }); };
 function openSetup(k) {
   kind = k; if (k === 'net') { hello(); if (WEB && !net.code && invited) { const c = invited; invited = ''; enter(c); } }
@@ -314,17 +324,17 @@ function refresh() {
   if (screen === 'board') return drawBoard();
   if (screen === 'game') return hud();
   if (screen !== 'setup') return;
-  fixLocal(); const l = people(), k = JSON.stringify([kind,num,lch,hum,rules,gear,store.get('cups',{}),store.get('daily',{}),scoreAll(),pick,net.state,net.code,net.room && net.room.warn,l.map(p => [p.name,p.ch,p.self,p.d.ht,p.d.cl])]); if (k === sig) return; sig = k;
-  const isNet = kind === 'net', ok = net.state === 'ok', door = isNet && WEB && !net.code; $('setup').classList.toggle('door',door); $('sJoin').hidden = !door; $('sCode').hidden = !(isNet && WEB && net.code); $('codeT').textContent = net.code;
+  fixLocal(); const l = people(), k = JSON.stringify([kind,num,lch,hum,rules,gear,store.get('cups',{}),store.get('daily',{}),scoreAll(),pick,net.state,net.code,net.room && net.room.warn,l.map(p => [p.name,p.ch,p.self,p.d.ht,p.d.cl,p.d.tg,p.d.w])]); if (k === sig) return; sig = k;
+  const O = pick.o, isNet = kind === 'net', ok = net.state === 'ok', door = isNet && WEB && !net.code; $('setup').classList.toggle('door',door); $('sJoin').hidden = !door; $('sCode').hidden = !(isNet && WEB && net.code); $('codeT').textContent = net.code;
   $('sT').textContent = isNet ? 'Spela med kompisar' : kind === 'local' ? 'Samma mobil' : pick.tab === 'd' ? 'Dagens hål' : 'Turnering';
   $('sInfo').textContent = isNet && WEB ? (door ? 'En av er startar ett nytt spel. De andra skriver in koden.' : net.state === 'none' ? (net.room && net.room.full ? 'Det här spelet är fullt. Starta ett nytt.' : 'Det gick inte att ansluta. Kolla att mobilen har internet och försök igen.') : !ok ? 'Ansluter…' : net.room.warn ? 'En kompis kunde inte nås. Anslut alla mobiler till samma wifi.' : l.length < 2 ? 'Väntar på kompisar. Säg koden eller skicka länken.' : 'Starta när alla syns här.') : isNet ? (ok ? 'Alla öppnar samma länk och trycker på Spela med kompisar. Starta när ni syns här.' : net.state === 'wait' ? 'Ansluter…' : 'Det gick inte att ansluta. Du måste vara inloggad på Claude och inbjuden till spelet. Samma mobil fungerar ändå.') : kind === 'local' ? 'Ni turas om att slå och skickar mobilen mellan er.' : pick.tab === 'd' ? 'Ett nytt hål varje dag, samma för alla.' : 'Nio hål i tre världar mot tre motståndare. De tre bästa får pokal.';
-  $('sPl').hidden = !(isNet && ok) && kind !== 'local'; if (kind === 'local') { $('sPl').innerHTML = lch.slice(0,num).map((k,i) => `<button type="button"><i style="background:${CH[k].col}"></i>${i ? CH[k].name : esc(me.name || CH[k].name)}${i ? ' (byt)' : ''}</button>`).join(''); [...$('sPl').children].forEach((b,i) => b.onclick = () => { if (!i) return; for (let n = 1; n < CH.length; n++) { const k = (lch[i]+n)%CH.length; if (vis('ch',k) && owned('ch',k) && !lch.slice(0,num).includes(k)) { lch[i] = k; break; } } refresh(); }); } else $('sPl').innerHTML = l.map(p => `<div><canvas width="88" height="104"></canvas>${esc(p.name)}${p.self ? ' (du)' : ''}</div>`).join(''), [...$('sPl').querySelectorAll('canvas')].forEach((v,i) => { const p = l[i], x = v.getContext('2d'); Draw.figure(x,38,100,safe('ch',p.ch),1,0,0,1,'#1a1f33',1.45,safe('ht',nn(p.d.ht,0,0,SETS.ht.items.length-1)|0),0,safe('cl',nn(p.d.cl,0,0,SETS.cl.items.length-1)|0)); });
+  $('sPl').hidden = !(isNet && ok) && kind !== 'local'; if (kind === 'local') { $('sPl').innerHTML = lch.slice(0,num).map((k,i) => `<button type="button"><i style="background:${CH[k].col}"></i>${i ? CH[k].name : esc(me.name || CH[k].name)}${i ? ' (byt)' : ''}</button>`).join(''); [...$('sPl').children].forEach((b,i) => b.onclick = () => { if (!i) return; for (let n = 1; n < CH.length; n++) { const k = (lch[i]+n)%CH.length; if (vis('ch',k) && owned('ch',k) && !lch.slice(0,num).includes(k)) { lch[i] = k; break; } } refresh(); }); } else $('sPl').innerHTML = l.map(p => `<div><canvas width="88" height="104"></canvas><span${O.l && pick.tab !== 'c' ? ` style="color:${LAG[p.d.tg === 1 ? 1 : 0][1]}"` : ''}>${esc(p.name)}${p.self ? ' (du)' : ''}${nn(p.d.w) > 0 ? `<small>${nn(p.d.w,0,0,999)|0} ${nn(p.d.w) === 1 ? 'vinst' : 'vinster'}</small>` : ''}</span></div>`).join(''), [...$('sPl').querySelectorAll('canvas')].forEach((v,i) => { const p = l[i], x = v.getContext('2d'); Draw.figure(x,38,100,safe('ch',p.ch),1,0,0,1,'#1a1f33',1.45,safe('ht',nn(p.d.ht,0,0,SETS.ht.items.length-1)|0),0,safe('cl',nn(p.d.cl,0,0,SETS.cl.items.length-1)|0)); });
   $('setup').classList.toggle('one',kind === 'solo' || door); $('sShare').hidden = !isNet || WEB; $('sNum').hidden = kind !== 'local';
   btns('nums', ['2','3','4'], i => num = i+2, num-2);
-  const tabs = [['w','Världar'],['c','Turnering'],['d','Dagens hål']], O = pick.o; $('sTab').hidden = kind === 'solo'; btns('sTabs', [...tabs.map(q => q[1]),'Regler'], i => { rules = i === 3; if (!rules && pick.tab !== tabs[i][0]) { pick.tab = tabs[i][0]; if (pick.tab === 'd') pick.course = DAILY; else pick.course = pick.tab === 'c' ? CUP0 : 0; chose(); } sig = ''; }, rules && kind !== 'solo' ? 3 : tabs.findIndex(q => q[0] === pick.tab));
+  const tabs = [['w','Världar'],['c','Turnering'],['d','Dagens hål']]; $('sTab').hidden = kind === 'solo'; btns('sTabs', [...tabs.map(q => q[1]),'Regler'], i => { rules = i === 3; if (!rules && pick.tab !== tabs[i][0]) { pick.tab = tabs[i][0]; if (pick.tab === 'd') pick.course = DAILY; else pick.course = pick.tab === 'c' ? CUP0 : 0; chose(); } sig = ''; }, rules && kind !== 'solo' ? 3 : tabs.findIndex(q => q[0] === pick.tab));
   const showR = rules && kind !== 'solo' && !door; $('sRules').hidden = !showR; $('cD').hidden = showR; $('sMode').hidden = !isNet || pick.tab === 'c'; $('sLen').hidden = pick.tab !== 'w'; const rule = (id,k,l,v) => btns(id,l,i => { pick.o[k] = v[i]; chose(); },v.indexOf(O[k]));
-  rule('rB','b',['Av','På'],[0,1]); rule('rS','s',['Inga','Några','Massor'],[0,1,2]); rule('rN','n',['3','6','9'],[3,6,9]); $('rBt').textContent = O.b ? 'Bollarna krockar. Knuffa kompisen i vattnet, eller i hål.' : 'Bollarna går rakt igenom varandra.';
-  $('sSum').hidden = kind === 'solo' || door; $('sSum').textContent = [nameOf(pick.course), isNet && pick.tab !== 'c' ? MODES.find(m => m[0] === pick.mode)[1].toLowerCase() : '', pick.tab === 'w' ? O.n+' banor' : '', O.b ? 'bollkrockar' : '', ['inga specialslag','','massor av specialslag'][O.s]].filter(Boolean).join(', '); $('bLook').hidden = !(isNet && ok) && kind !== 'local';
+  rule('rB','b',['Av','På'],[0,1]); rule('rS','s',['Inga','Några','Massor'],[0,1,2]); rule('rN','n',['3','6','9'],[3,6,9]); rule('rH','h',['Av','Överraska'],[0,1]); rule('rL','l',['Var för sig','Två lag'],[0,1]); rule('rT','t',['Kort','Lagom','Lång'],[0,1,2]); $('sWait').hidden = !isNet; $('rBt').textContent = [O.b ? 'Bollarna kan knuffa bort varandra.' : '', O.h ? 'Varje bana får en egen galen händelse.' : '', O.l ? 'Laget med bäst snitt vinner.' : ''].filter(Boolean).join(' ');
+  $('sSum').hidden = kind === 'solo' || door; $('sSum').textContent = [nameOf(pick.course), isNet && pick.tab !== 'c' ? MODES.find(m => m[0] === pick.mode)[1].toLowerCase() : '', pick.tab === 'w' ? O.n+' banor' : '', O.b ? 'bollkrockar' : '', O.h ? 'händelser' : '', O.l && pick.tab !== 'c' ? 'två lag' : '', ['inga specialslag','','massor av specialslag'][O.s]].filter(Boolean).join(', '); $('bLook').hidden = !(isNet && ok) && kind !== 'local'; { const lag = O.l && pick.tab !== 'c' && isNet && ok, s = l.find(p => p.self); $('bTeam').hidden = !lag; if (lag && s) { if (s.d.tg !== 0 && s.d.tg !== 1) send({ tg:l.indexOf(s)%2 }); $('bTeam').onclick = () => { send({ tg:s.d.tg === 1 ? 0 : 1 }); SFX.tick(); }; } }
   { const cups = store.get('cups',{}), ids = pick.tab === 'w' ? [...ORDER,MIX] : pick.tab === 'c' ? CUPS.map((_,i) => CUP0+i) : [DAILY]; if (!ids.includes(pick.course) ) pick.course = ids[0]; btns('courses', ids.map(i => nameOf(i)+(cups[i-CUP0] ? ': '+MEDAL[cups[i-CUP0]].toLowerCase() : '')), i => { pick.course = ids[i]; chose(); }, ids.indexOf(pick.course)); $('crs').hidden = pick.tab === 'd';
     const o = store.get('daily',{}), t = Core.dayNow(), h = Core.daily(t); $('cTxt').textContent = pick.tab === 'd' ? `I dag: ${h.name}, par ${h.par}. ${o.d === t ? `Ditt rekord: ${o.b} slag.` : 'Klara det och få 60 mynt. Under par ger 40 till.'}` : pick.tab === 'c' ? CUPS[pick.course-CUP0].ws.map(w => COURSES[w].name).join(', ')+'.' : ''; }
   btns('modes', MODES.map(m => m[1]), i => { pick.mode = MODES[i][0]; chose(); }, MODES.findIndex(m => m[0] === pick.mode));
@@ -341,7 +351,7 @@ let hsig = '';
 function hud() {
   if (!G || !P.length) return; const p = mine(), left = firstDone && !p.done && kind === 'net' ? Math.max(0,Math.ceil(waitS()-(clock-firstDone))) : 0;
   const k = JSON.stringify([G.hole,cur,left,p.pw,p.inv,p.ball.rest,muted,music,p.sab,coins,!!overview,P.map(q => [q.name,q.ch,q.st,q.done])]); if (k === hsig) return; hsig = k;
-  $('hN').textContent = G.hole+1; $('hP').textContent = `Par ${hole().par}`; $('hS').textContent = `Slag ${p.st}`; $('hT').textContent = left ? `${left} s kvar` : ''; $('hC').textContent = coins;
+  $('hN').textContent = G.hole+1; $('hP').textContent = `Par ${hole().par}`; $('hS').textContent = `Slag ${p.st}`; $('hT').textContent = left ? `${left} s kvar` : W.hap >= 0 ? HAPPEN[W.hap][0] : ''; $('hC').textContent = coins;
   $('list').hidden = P.length < 2; $('list').innerHTML = P.map((q,i) => `<span><i style="background:${CH[q.ch].col}"></i>${esc(q.name)} ${q.done ? 'klar, '+esc(q.st) : esc(q.st)}${kind === 'local' && i === cur ? ' slår' : ''}</span>`).join('');
   $('pw').innerHTML = [1,2,3,4,5,6].map(i => `<button type="button" aria-pressed="${p.pw === i}" ${!p.inv[i] || !p.ball.rest || p.done ? 'disabled' : ''}>${PWN[i]}<small>${p.inv[i]} st</small></button>`).join('');
   [...$('pw').children].forEach((b,i) => b.onclick = () => { p.pw = p.pw === i+1 ? 0 : i+1; if (p.pw) say(PWH[p.pw]); $('pw').hidden = true; hud(); });
@@ -368,7 +378,7 @@ function shop() {
   btns('tabs', Object.values(SETS).map(s => s.name), i => { tab = Object.keys(SETS)[i]; sel = gear[tab]; shop(); }, Object.keys(SETS).indexOf(tab));
   const L = SETS[tab].items; if (!vis(tab,sel)) sel = safe(tab,sel); $('grid').innerHTML = L.map((q,i) => !vis(tab,i) ? '' : `<button type="button" id="it${i}" aria-pressed="${safe(tab,gear[tab]) === i}" class="${owned(tab,i) ? '' : 'lock'}${sel === i ? ' sel' : ''}"><canvas width="96" height="96"></canvas><span>${q.name}</span><small>${owned(tab,i) ? (safe(tab,gear[tab]) === i ? 'Vald' : 'Din') : q.price ? q.price+' mynt' : 'Utmaning'}</small></button>`).join('');
   L.forEach((q,i) => { const b = $('it'+i); if (!b) return; art(b.querySelector('canvas').getContext('2d'),tab,i,1.2); b.onclick = () => { sel = i; if (owned(tab,i)) { gear[tab] = i; store.set('gear',gear); SFX.coin(); } const y = $('grid').scrollTop; shop(); $('grid').scrollTop = y; $('it'+i).focus({ preventScroll:true }); }; });
-  const q = L[sel], has = owned(tab,sel); $('dN').textContent = q.name; const st = q.need && Gear.STAT[q.need[0]].replace('{n}',q.need[1]);
+  $('shE').hidden = from !== 'setup'; const q = L[sel], has = owned(tab,sel); $('dN').textContent = q.name; const st = q.need && Gear.STAT[q.need[0]].replace('{n}',q.need[1]);
   $('dT').textContent = (q.txt ? q.txt+'. ' : '')+(has ? '' : q.need ? `Utmaning: ${st}${q.need[1] > 1 ? ` (${stats[q.need[0]]||0} av ${q.need[1]})` : ''}.` : ''); $('bBuy').hidden = has || !q.price;
   $('bBuy').textContent = coins >= (q.price||0) ? `Köp för ${q.price}` : `${(q.price||0)-coins} mynt till`; $('bBuy').disabled = coins < (q.price||0);
 }
@@ -382,6 +392,7 @@ $('nick').value = me.name; $('nick').oninput = e => { me.name = e.target.value.t
 let invited = WEB ? Net.clean(new URLSearchParams(location.search).get('k')) : '';
 if (WEB) { $('bNew').onclick = () => { enter(Net.make()); chose(); }; const go = () => { const c = Net.clean($('code').value); if (c.length < 4) return say('Skriv koden du har fått, till exempel KORV42'); $('code').blur(); enter(c); }; $('bJoin').onclick = go; $('code').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') go(); };
   $('bSend').onclick = async () => { const url = location.origin+location.pathname+'?k='+net.code; try { if (navigator.share) return await navigator.share({ title:'Klottergolf', text:'Spela golf med mig! Koden är '+net.code, url }); await navigator.clipboard.writeText(url); say('Länken är kopierad'); } catch (e) { if (e.name !== 'AbortError') say('Säg koden i stället: '+net.code); } };
+  $('bQr').onclick = () => { const m = QR(location.origin+location.pathname+'?k='+net.code), v = $('qrC'), x = v.getContext('2d'), s = 8; if (!m) return; v.width = v.height = (m.length+6)*s; x.fillStyle = '#fff'; x.fillRect(0,0,v.width,v.height); x.fillStyle = '#10183a'; m.forEach((r,Y) => r.forEach((b,X) => b && x.fillRect((X+3)*s,(Y+3)*s,s,s))); $('qrT').textContent = net.code; $('qr').hidden = false; }; $('qr').onclick = () => { $('qr').hidden = true; };
   if (invited) { if (me.name) setTimeout(() => $('bNet').click()); else { $('bNet').textContent = 'Gå med i '+invited; setTimeout(() => say('Skriv ditt namn och tryck på Gå med',4000),400); } } }
 $('bNet').onclick = () => { $('bNet').textContent = 'Spela med kompisar'; pick.tab = 'w'; openSetup('net'); }; $('bLoc').onclick = () => { pick.tab = 'w'; openSetup('local'); };
 $('bBack').onclick = toMenu; $('bStart').onclick = begin; addEventListener('pointerdown',() => { if (!lock) stayAwake(); }); $('bNext').onclick = next; $('bLeave').onclick = () => G && G.lv ? toMap() : toMenu(); $('bAgain').onclick = again; $('bRe').onclick = again;
@@ -490,11 +501,11 @@ function drawPlayer(p, own, t) {
   const sw = a ? (aim || charge !== null ? -a.pow*1.9 : -.12) : p.swing < .5 ? -1+Math.min(1,p.swing*9)*3.2 : 0, idx = P.indexOf(p);
   const R = p.rot||0, o = p.dir*(17+(own ? 0 : idx*3));
   { c.globalAlpha = own ? 1 : .75; Draw.figure(c, p.fx-Math.cos(R)*o, p.fy-Math.sin(R)*o, safe('ch',p.ch), p.dir, sw, p.done && (!p.remote ? p.joy : 1), t, T.line, 1, safe('ht',p.hat|0), R, safe('cl',p.cl|0)); c.globalAlpha = 1; }
-  if (P.length > 1 && (own || Math.hypot(p.fx-mine().fx,p.fy-mine().fy) > 60)) { const nx = p.fx-p.dir*17, ny = p.fy-70; { c.font = `17px ${FONT}`; c.textAlign = 'center'; c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = 'rgba(12,16,38,.85)'; c.strokeText(p.name,nx,ny); } text(p.name,nx,ny,17,'#fff'); }
+  if (P.length > 1 && (own || Math.hypot(p.fx-mine().fx,p.fy-mine().fy) > 60)) { const nx = p.fx-p.dir*17, ny = p.fy-70; { c.font = `17px ${FONT}`; c.textAlign = 'center'; c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = 'rgba(12,16,38,.85)'; c.strokeText(p.name,nx,ny); } text(p.name,nx,ny,17,teamsOn() ? LAG[teamOf(p)][1] : '#fff'); }
   if (!p.done) {
     p.spin = (p.spin||0)+(b.x-(p.px ?? b.x))/9; p.px = b.x;
     trail(p, b, p.remote ? Math.hypot(p.tx-p.x,p.ty-p.y) > 1 : !b.rest);
-    const q = b.sq > .05 && !calm ? b.sq : 0; if (b.sq) b.sq *= .86; { c.save(); c.translate(b.x,b.y); if (q) { c.rotate(Math.atan2(b.nx,-b.ny)); c.scale(1+q*.35,1-q*.35); } Draw.ball(c, 0, 0, p.ch, own ? (b.rest ? p.pw : b.pw) : 0, !own, safe('bl',p.bl|0), p.spin, t); c.restore(); }
+    const q = b.sq > .05 && !calm ? b.sq : 0; if (b.sq) b.sq *= .86; { c.save(); c.translate(b.x,b.y); if (W.big) c.scale(1.8,1.8); if (q) { c.rotate(Math.atan2(b.nx,-b.ny)); c.scale(1+q*.35,1-q*.35); } Draw.ball(c, 0, 0, p.ch, own ? (b.rest ? p.pw : b.pw) : 0, !own, safe('bl',p.bl|0), p.spin, t); c.restore(); }
     if (own && !b.rest && b.pw === 3 && b.use) { c.fillStyle = '#fff'; c.strokeStyle = '#1b1b2a'; c.lineWidth = 2; const f = Math.sin(t*22)*8; for (const s of [-1,1]) { c.beginPath(); c.moveTo(b.x+s*6,b.y); c.quadraticCurveTo(b.x+s*16,b.y-16-f,b.x+s*28,b.y-6-f); c.quadraticCurveTo(b.x+s*17,b.y+2,b.x+s*6,b.y+2); c.fill(); c.stroke(); } }
   }
   if (p.bub && performance.now()-p.bub.at < 2200) { const x = p.fx-p.dir*17, y = p.fy-104; c.font = `24px ${FONT}`; const w = c.measureText(p.bub.t).width+22; c.fillStyle = '#fff'; c.strokeStyle = '#1d2a6b'; c.lineWidth = 3; c.beginPath(); c.roundRect(x-w/2,y-24,w,34,10); c.fill(); c.stroke(); text(p.bub.t,x,y,24,'#1d2a6b'); }
@@ -507,8 +518,8 @@ function drawGame(dt) {
   let a = canPlay() && (aim ? pull() : keyAim); if (a && clock < wobble) a = { pow:a.pow, ang:a.ang+Math.sin(clock*7)*.13 };
   if (a && !aim) { const b = p.ball, L = 62, w = charge === null ? 1 : .6+a.pow; c.save(); c.translate(b.x,b.y); c.rotate(a.ang); c.lineJoin = 'round'; for (let i = 0; i < 4; i++) { const x = 20+i*L*w/4, s = 5+i*2.4; c.beginPath(); c.moveTo(x-s*.4,-s); c.lineTo(x+s,0); c.lineTo(x-s*.4,s); c.closePath(); c.strokeStyle = '#1a1f33'; c.lineWidth = 5; c.stroke(); c.fillStyle = '#fff'; c.fill(); } c.restore(); }
   if (a && (aim || charge !== null)) { // dotted preview, walked with the real gravity, water drag and club
-    const v = a.pow*VMAX*(p.ball.sand ? .75 : 1)*(p.ball.mv||1), n = Math.round(11*(SETS.cl.items[p.cl].aim||1)), h = .008; let x = p.ball.x, y = p.ball.y, vx = Math.cos(a.ang)*v, vy = Math.sin(a.ang)*v;
-    for (let i = 1; i <= n*6; i++) { let ax = 0, ay = W.g*(p.ball.mg||1)*(p.pw === 5 && i*h < .8 ? .08 : 1); for (const q of W.pla) { const dx = q[0]-x, dy = q[1]-y, m = Math.hypot(dx,dy); if (m < q[3]) { const k = q[4]*(1-.55*m/q[3])/m; ax += dx*k; ay += dy*k; } }
+    const v = a.pow*VMAX*(p.ball.sand ? .75 : 1)*(p.ball.mv||1), n = Math.round(11*(kind === 'solo' && SETS.cl.items[p.cl].aim||1)), h = .008; const wx = W.wind||0; let x = p.ball.x, y = p.ball.y, vx = Math.cos(a.ang)*v, vy = Math.sin(a.ang)*v;
+    for (let i = 1; i <= n*6; i++) { let ax = wx, ay = W.g*(p.ball.mg||1)*(p.pw === 5 && i*h < .8 ? .08 : 1); for (const q of W.pla) { const dx = q[0]-x, dy = q[1]-y, m = Math.hypot(dx,dy); if (m < q[3]) { const k = q[4]*(1-.55*m/q[3])/m; ax += dx*k; ay += dy*k; } }
       vx += ax*h; vy += ay*h; vx *= 1-W.drag*h; vy *= 1-W.drag*h; x += vx*h; y += vy*h; if (i%6) continue; const k = i/6; c.globalAlpha = 1-k/(n+3); c.fillStyle = p.cl === 10 ? '#5dff7a' : '#fff'; c.beginPath(); c.arc(x,y,Math.max(1.6,4.6-k*2.2/n),0,7); { c.lineWidth = 2.5; c.strokeStyle = 'rgba(10,14,34,.55)'; c.stroke(); } c.fill(); }
     c.globalAlpha = 1; }
   drawPlayer(p,true,clock);
@@ -517,10 +528,17 @@ function drawGame(dt) {
   if (a && aim) { const s = p.ball, x = Math.min(vw-90,Math.max(90,(s.x-camx)*camz+vw/2)), y = Math.min(vh-90,(s.y-camy)*camz+vh/2+26); c.fillStyle = '#fff'; c.strokeStyle = '#1d2a6b'; c.lineWidth = 3; c.beginPath(); c.roundRect(x-60,y,120,16,7); c.fill(); c.fillStyle = a.pow > .8 ? '#ff3d2e' : '#ffd21f'; c.beginPath(); c.roundRect(x-60,y,120*a.pow,16,7); c.fill(); c.beginPath(); c.roundRect(x-60,y,120,16,7); c.stroke(); }
   if (Core.isGiant(W.h) && !overview) minimap(T);
   if (flash > .01) { c.globalAlpha = calm ? 0 : flash; c.fillStyle = '#fff'; c.fillRect(0,0,vw,vh); c.globalAlpha = 1; flash *= Math.exp(-dt*6); }
+  if (W.dark && !overview) darkness(); if (W.wind) { c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2.5; c.lineCap = 'round'; for (let i = 0; i < 22; i++) { const s = Math.sign(W.wind), v = 500+(i*37%5)*110, L = 40+i%4*18, u = ((clock*v+i*211)%(vw+200))-100, x = s > 0 ? u : vw-u, y = (i*97+Math.sin(clock*2+i)*14)%(vh*.8)+20; c.beginPath(); c.moveTo(x,y); c.quadraticCurveTo(x-s*L/2,y+6,x-s*L,y); c.stroke(); } }
   drawBlots(dt);
   if (!overview && !p.done) { const fx = (W.cx-camx)*camz+vw/2, fy = Math.min(vh-120,Math.max(150,(W.cy-camy)*camz+vh/2)); if (fx > vw+5 || fx < -5) { const R = fx > vw, x = R ? vw-12 : 12, d = R ? -1 : 1; c.fillStyle = '#ff3d2e'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(x,fy); c.lineTo(x+d*24,fy-15); c.lineTo(x+d*24,fy+15); c.closePath(); c.fill(); c.stroke(); } }
   if (kind === 'solo' && G.hole === 0 && p.st === 0 && clock > start+.9 && !(starsAll() > 6) && !aim && charge === null) { const s = 'Sikta med pilarna och tryck SLÅ, eller dra bakåt och släpp'; const fs = Math.min(20,vw/29); c.font = `${fs}px ${FONT}`; const w = c.measureText(s).width+28, y = vh*.3; c.fillStyle = '#ffd21f'; c.beginPath(); c.roundRect(vw/2-w/2,y-26,w,38,10); c.fill(); text(s,vw/2,y,fs,'#1d2a6b'); }
 }
+let night = null;
+function darkness() { // a power cut: only small pools of light around the balls, the flag and the stars
+  const k = 3, w = Math.ceil(vw/k), h = Math.ceil(vh/k); night = night || document.createElement('canvas'); if (night.width !== w || night.height !== h) { night.width = w; night.height = h; } const x = night.getContext('2d'); x.globalCompositeOperation = 'source-over'; x.clearRect(0,0,w,h); x.fillStyle = 'rgba(4,6,22,.93)'; x.fillRect(0,0,w,h); x.globalCompositeOperation = 'destination-out';
+  const hole = (X,Y,r) => { X = ((X-camx)*camz+vw/2)/k; Y = ((Y-camy)*camz+vh/2)/k; r *= camz/k; if (X < -r || X > w+r) return; const g = x.createRadialGradient(X,Y,r*.25,X,Y,r); g.addColorStop(0,'#000'); g.addColorStop(1,'transparent'); x.fillStyle = g; x.fillRect(X-r,Y-r,r*2,r*2); };
+  for (const p of P) { const b = p.remote ? p : p.ball; if (b.x !== undefined && !p.done) hole(b.x,b.y,p === mine() ? 250+Math.sin(clock*9)*6 : 110); } hole(W.cx,W.cy-30,130); W.star.forEach((s,i) => { if (!starTaken[cur+':'+i]) hole(s[0],s[1],60); }); for (const s of W.mov) { const q = Core.movPos(s,clock); hole(q[0],q[1],90); }
+  c.drawImage(night,0,0,vw,vh); }
 function drawReplay(dt) { // the last flight once more, slower, with a closer camera
   const s = rep.s, n = s.length, p = rep.p; rep.u += dt*60*(n-rep.u < 26 ? .2 : .62); if (rep.u >= n+1) { rep = null; return; } const k = Math.min(n-2,Math.floor(rep.u)), f = Math.min(1,rep.u-k), A = s[k], B = s[k+1], x = A[0]+(B[0]-A[0])*f, y = A[1]+(B[1]-A[1])*f, t = A[2], z = Math.min(1.7,Math.max(vh/560,vw/980)*1.35), e = rep.cam ? 1-Math.exp(-dt*7) : 1;
   rep.cam = rep.cam || [x,y]; rep.cam[0] += (x-rep.cam[0])*e; rep.cam[1] += (y-20-rep.cam[1])*e; const [X,Y] = rep.cam, Z = z*dpr; c.setTransform(Z,0,0,Z,cv.width/2-X*Z,cv.height/2-Y*Z); W.view = [X-vw/z/2,X+vw/z/2]; const cam = { x:X,y:Y,w:vw/z,h:vh/z }; Draw.world(c,W,t,W.th,cam);
@@ -552,9 +570,9 @@ function frame(now) {
   while (acc >= DT) { acc -= DT; clock += DT;
     P.forEach((q,i) => { if (q.remote || q.done || !q.ball) return; if (G.o && G.o.b && !q.ball.rest && P.length > 1) collide(q); const ev = Core.step(W,q.ball,clock);
       if (!q.ball.rest && q.rec && (q.tk = (q.tk|0)+1)%4 === 0) { q.rec.push([q.ball.x,q.ball.y,clock,q.spin||0]); if (q.rec.length > 330) q.rec.shift(); }
-      if (q.ball.rest && q.ball.on >= 0 && !q.rot) { q.fx = q.ball.x; q.fy = q.ball.y+Core.R; }
+      if (q.ball.rest && q.ball.on >= 0 && !q.rot) { q.fx = q.ball.x; q.fy = q.ball.y+(q.ball.r||Core.R); }
       if (!q.ball.rest) W.star.forEach((s,j) => { const k = i+':'+j; if (!starTaken[k] && Math.hypot(q.ball.x-s[0],q.ball.y-s[1]) < 26) { starTaken[k] = 1; const none = G.o && !G.o.s, w = 1+Math.floor(Math.random()*6); if (none) pay(5); else q.inv[w]++; if (kind === 'solo') store.set('inv',q.inv); if (G.mode === 'kaos') q.sab = Math.floor(Math.random()*3); if (first(q)) bump('stars'); SFX.star(); puff(s[0],s[1],18,'#ffd21f'); ring(s[0],s[1],'#ffd21f',80); word(none ? '+5 mynt' : '+'+PWN[w],s[0],s[1]-36,'#ffd21f'); } });
-      if (!q.ball.rest) W.coin.forEach((s,j) => { const k = i+':c'+j; if (Math.abs(q.ball.x-s[0]) < 22 && !starTaken[k] && Math.hypot(q.ball.x-s[0],q.ball.y-s[1]) < 22) { starTaken[k] = 1; pay(1); if (first(q)) bump('coins'); SFX.coin(); ring(s[0],s[1],'#ffc400',30); } });
+      if (!q.ball.rest) W.coin.forEach((s,j) => { const k = i+':c'+j; if (Math.abs(q.ball.x-s[0]) < 22 && !starTaken[k] && Math.hypot(q.ball.x-s[0],q.ball.y-s[1]) < 22) { starTaken[k] = 1; pay(W.rich ? 3 : 1); if (first(q)) bump('coins'); SFX.coin(); ring(s[0],s[1],'#ffc400',30); } });
       if (ev.length) events(q,ev); }); }
   if (overview === 2 && clock > start) { overview = 0; hud(); }
   for (const q of P) { q.swing += dt; if (q.remote && q.x !== undefined) { const f = Math.hypot(q.tx-q.x,q.ty-q.y) > 260 ? 1 : 1-Math.exp(-dt*14); q.x += (q.tx-q.x)*f; q.y += (q.ty-q.y)*f; } }
