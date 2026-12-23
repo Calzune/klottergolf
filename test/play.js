@@ -15,7 +15,7 @@ const mock=()=>{const id=Math.random().toString(36).slice(2),ch=new BroadcastCha
  await pg[0].waitForTimeout(500);await shot(pg[0],'menu-land');
  for(let i=0;i<4;i++){await pg[i].bringToFront();await pg[i].fill('#nick',['Ada','Bo','Cia','Dan'][i]);await pg[i].click('#bNet')}
  await pg[0].waitForTimeout(300);console.log('lobby:',await S(pg[0],()=>document.querySelector('#sPl').innerText.replace(/\n/g,' ')));await shot(pg[0],'lobby');
- if(process.env.CUP){await pg[0].click('#sTabs button:nth-child(2)');await pg[0].waitForTimeout(100);await shot(pg[0],'lobby-cup')}else await pg[0].click('text=Kaos');await pg[0].click('#bStart');await pg[0].waitForTimeout(500);
+ if(process.env.CUP){await pg[0].click('#sTabs button:nth-child(2)');await pg[0].waitForTimeout(100);await shot(pg[0],'lobby-cup')}else{await pg[0].click('text=Regler');await pg[0].click('text=Kaos')}await pg[0].click('#bStart');await pg[0].waitForTimeout(500);
  console.log('in game:',await Promise.all(pg.map(p=>S(p,()=>__kg.s.screen+__kg.s.P.length))));
  if(!process.env.CUP){await pg[0].waitForTimeout(100);console.log('kaos:',await S(pg[0],()=>document.querySelector('#bSab').innerText));await pg[0].click('#bSab');await pg[1].bringToFront();await pg[1].waitForTimeout(500);console.log('Bo sees:',await S(pg[1],()=>document.querySelector('#msg').innerText));await shot(pg[1],'sab')}
  // a real drag on the first hole

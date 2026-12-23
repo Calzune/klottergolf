@@ -54,7 +54,7 @@ label{font-size:16px;text-align:left;display:block}
 #em{display:grid;gap:6px;justify-items:end}#em div{display:grid;gap:6px}#em button{font-size:17px;min-height:46px;padding:0 12px}
 #msg{position:absolute;left:50%;top:27%;transform:translateX(-50%);text-align:center;font:400 32px/1.1 'Lilita One',Impact,sans-serif;background:var(--yel);border:3px solid var(--ink);border-radius:14px 10px 16px 9px;padding:8px 20px;max-width:88%;opacity:0;transition:opacity .2s}#msg.on{opacity:1}
 @container (max-width:560px){#tabs button{font-size:15px;padding:2px 0}.bot{flex-wrap:wrap-reverse}#pw{width:100%}#pw button{flex:1;min-width:0;padding:2px 1px;font-size:15px}#pw small{font-size:13px}#em{margin-left:auto}.tag strong{font-size:19px}.top button{font-size:15px;padding:0 7px}}
-@container (max-height:480px){#menu{align-items:flex-start;text-align:left}#menu .col{width:min(58%,460px)}h1{font-size:34px}#menu{gap:6px;padding-top:calc(8px + var(--st))}#menu .col{gap:7px}#menu label{display:none}#menu input,#menu button{height:42px;min-height:42px;padding-block:2px;font-size:18px}.card{padding:12px 16px;gap:8px}#shop{padding-block:6px}#shop .card{grid-template:auto auto minmax(0,1fr)/230px minmax(0,1fr);padding:8px 12px;gap:6px 12px}#shop .sh,#shop #tabs{grid-column:1/-1}#shop h2{font-size:26px}.try{flex-direction:column;align-items:flex-start;gap:4px;overflow:auto}.sh button,#tabs button{min-height:40px;height:40px}#setup .card{width:min(100%,780px);grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}#setup h2{font-size:28px}#sT,#sInfo{grid-column:1/-1}#setup .go,#bBack{align-self:end}#setup p{font-size:16px}#setup .row{gap:6px}#setup button{min-height:40px;height:40px}#setup .row>button{font-size:17px;padding:2px 4px}#setup .card{gap:5px 12px;padding-block:8px}#setup{padding-block:6px}#setup label{font-size:15px;line-height:1.15}.pl{gap:0 14px;grid-template-columns:1fr 1fr}.sc div{padding:2px 0}#oP{display:none}}
+@container (max-height:480px){#menu{align-items:flex-start;text-align:left}#menu .col{width:min(58%,460px)}h1{font-size:34px}#menu{gap:6px;padding-top:calc(8px + var(--st))}#menu .col{gap:7px}#menu label{display:none}#menu input,#menu button{height:42px;min-height:42px;padding-block:2px;font-size:18px}.card{padding:12px 16px;gap:8px}#shop{padding-block:6px}#shop .card{grid-template:auto auto minmax(0,1fr)/230px minmax(0,1fr);padding:8px 12px;gap:6px 12px}#shop .sh,#shop #tabs{grid-column:1/-1}#shop h2{font-size:26px}.try{flex-direction:column;align-items:flex-start;gap:4px;overflow:auto}.sh button,#tabs button{min-height:40px;height:40px}#setup .card{width:min(100%,780px);grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}#setup h2{font-size:28px}#sT,#sInfo{grid-column:1/-1}#setup .go,#bBack{align-self:end}#setup p{font-size:16px}#setup .row{gap:6px}#setup button{min-height:40px;height:40px}#setup .row>button{font-size:17px;padding:2px 4px}#setup .card{gap:5px 12px;padding-block:8px}#setup{padding-block:6px}#setup label{font-size:15px;line-height:1.15}.pl{gap:0 14px;grid-template-columns:1fr 1fr}.sc div{padding:2px 0}#oP{font-size:16px;line-height:1.2;color:var(--yel)}}
 body{container-type:size}
 html.rot body{position:fixed;left:0;top:0;width:var(--H);height:var(--W);transform-origin:0 0;transform:translateX(var(--W)) rotate(90deg)}
 html.rot{overflow:hidden;--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-left,0px)}
@@ -99,7 +99,13 @@ input{border:2px solid var(--line);border-radius:14px;background:rgba(14,20,52,.
 @container (max-height:480px) and (max-width:740px){#setup .row>button{font-size:14px;padding:2px}#menu .hats>button{font-size:16px;padding-inline:6px}}
 @container (max-height:345px){#worlds canvas{aspect-ratio:300/130}#lvls button{min-height:54px;height:54px}#lvls b{font-size:23px}#map{padding-block:4px}}
 #sJoin{display:grid;gap:10px}#sJoin input{flex:1 1 140px;width:0;text-transform:uppercase;letter-spacing:2px}#sJoin .row>button{flex:0 0 auto;padding-inline:20px}#sCode{display:flex;align-items:center;gap:12px}#sCode b{font:400 32px 'Lilita One',sans-serif;color:var(--yel);letter-spacing:2px;flex:1}#sCode button{padding-inline:16px}[hidden]{display:none!important}
-.door #sPl,.door #sNum,.door #sTab,.door #cD,.door #sMode,.door #bStart{display:none!important}
+.door #sPl,.door #sRules,.door #bLook,.door #sSum,.door #sNum,.door #sTab,.door #cD,.door #sMode,.door #bStart{display:none!important}
+#guide{z-index:30;background:rgba(8,12,34,.75)}#guide ol{margin:0;padding-left:26px;font:600 18px/1.35 Nunito,sans-serif;display:grid;gap:8px}
+#sRules{display:grid;gap:8px}#sRules .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}#sSum{font-weight:800;color:var(--yel)}#sPl canvas{width:33px;height:39px;flex:none}#mpT small{font:600 15px Nunito,sans-serif;margin-left:8px}#lvls small{font:700 12px/1 Nunito,sans-serif;opacity:.9}
+.m{display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid #1a1f33;vertical-align:-2px;margin-right:4px}.m1{background:#d08a4a}.m2{background:#dfe7f2}.m3{background:#ffd21f}
+@container (max-height:480px) and (min-width:600px){#setup .card #sRules{grid-column:2;grid-row:3/span 7}#lvls b{line-height:1}}
+#rS button,#rN button{padding-inline:2px;font-size:15px}
+@container (max-height:480px){#oS{margin-block:-10px -4px}#board .sc div{padding-block:4px}}
 </style></head><body>
 <canvas id="c" aria-label="Spelplan"></canvas>
 
@@ -121,10 +127,14 @@ input{border:2px solid var(--line);border-radius:14px;background:rgba(14,20,52,.
  <div id="sJoin" hidden><button class="go" id="bNew">Starta nytt spel</button><label for="code">Har du fått en kod?</label><div class="row"><input id="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KORV42"><button id="bJoin">Gå med</button></div></div>
  <div id="sCode" hidden><span>Kod</span><b id="codeT"></b><button id="bSend">Skicka länk</button></div>
  <div class="pl" id="sPl"></div>
+ <button id="bLook">Ändra min gubbe</button>
  <div id="sNum"><label>Antal spelare</label><div class="row" id="nums"></div></div>
  <div id="sTab"><div class="row" id="sTabs"></div></div>
  <div id="cD"><div class="row" id="crs"><div class="row" id="courses"></div></div><p id="cTxt"></p></div>
- <div id="sMode"><label>Spelsätt</label><div class="row" id="modes"></div><p id="modeTxt"></p></div>
+ <div id="sRules" hidden><div id="sMode"><label>Spelsätt</label><div class="row" id="modes"></div><p id="modeTxt"></p></div>
+  <div><label>Bollkrockar</label><div class="row" id="rB"></div><p id="rBt"></p></div>
+  <div class="two"><div><label>Specialslag</label><div class="row" id="rS"></div></div><div id="sLen"><label>Antal banor</label><div class="row" id="rN"></div></div></div></div>
+ <p id="sSum"></p>
  <div class="row" id="sGo"><button id="bBack">Tillbaka</button><button class="go" id="bStart">Starta</button></div>
 </div></div>
 
@@ -150,7 +160,7 @@ input{border:2px solid var(--line);border-radius:14px;background:rgba(14,20,52,.
 
 <div id="hud" hidden>
  <div class="top"><div><div class="hole"><span><small>Hål</small><b id="hN"></b></span><span class="ps"><span id="hP"></span><span id="hS"></span><span id="hT"></span></span></div><div id="list"></div></div>
- <div class="row"><span class="cash"><i></i><span id="hC"></span></span><button id="bView" class="rnd" aria-label="Visa hela banan"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button id="bPause" class="rnd" aria-label="Paus"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="5"/></svg></button></div></div>
+ <div class="row"><span class="cash"><i></i><span id="hC"></span></span><button id="bFs" class="rnd" aria-label="Helskärm" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button id="bView" class="rnd" aria-label="Visa hela banan"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5.5 5.5M7.5 10.5h6"/></svg></button><button id="bPause" class="rnd" aria-label="Paus"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="5"/></svg></button></div></div>
  <div id="msg" role="status"></div>
  <div id="side"><button id="bSab" hidden></button><div id="em"><div id="emL" hidden></div><button id="bEm">Ropa</button></div></div>
  <div id="pw" role="group" aria-label="Specialslag" hidden></div>
@@ -158,6 +168,7 @@ input{border:2px solid var(--line);border-radius:14px;background:rgba(14,20,52,.
  <button id="bPw" class="rnd big" aria-label="Specialslag"><svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z" fill="currentColor" stroke="none"/></svg><em id="pN"></em></button><span class="gap"></span>
  <button id="bGo">Slå</button></div>
 </div>
+<div id="guide" class="screen" hidden><div class="card"><h2>Spela i helskärm</h2><ol id="gT"></ol><button class="go" id="gB">Okej</button></div></div>
 <div id="pause" class="screen" hidden><div class="card"><h2>Paus</h2><button class="go" id="bCont">Fortsätt</button><button id="bRe">Börja om</button><button id="bQuit">Till menyn</button></div></div>
 
 <div class="screen" id="board" hidden><div class="card">
@@ -165,10 +176,10 @@ input{border:2px solid var(--line);border-radius:14px;background:rgba(14,20,52,.
  <button class="go" id="bNext">Nästa hål</button><div class="row"><button id="bAgain" hidden>Försök igen</button><button id="bLeave">Till menyn</button></div>
 </div></div>
 
-<script src="core.js?v=1798063603"></script>
-<script src="gear.js?v=1798063603"></script>
-<script src="draw.js?v=1798063603"></script>
-<script src="peerjs.min.js?v=1798063603"></script>
-<script src="net.js?v=1798063603"></script>
-<script src="game.js?v=1798063603"></script>
+<script src="core.js?v=1798067008"></script>
+<script src="gear.js?v=1798067008"></script>
+<script src="draw.js?v=1798067008"></script>
+<script src="peerjs.min.js?v=1798067008"></script>
+<script src="net.js?v=1798067008"></script>
+<script src="game.js?v=1798067008"></script>
 </body></html>

@@ -10,6 +10,7 @@ const PWN = ['','Lim','Gummi','Vingar','Broms','Komet','Magnet'], PWH = ['','Bol
 const SAB = ['Bläckplump','Skakis','Såphal boll'], SABH = ['skvätter bläck på din skärm!','gör dig skakis!','gör din boll såphal!'];
 const SHOUTS = [['Snyggt!','Nej!','Haha!','Skynda!'],['Snyggt!','Skit också!','Haha!','Skynda, jag är kissnödig!'],['Snyggt, tyvärr','Jag dör!','Vila i frid','Skynda, jag åldras']], PTS = [5,3,2,1];
 const MODES = [['slag','Minst slag','Alla spelar samtidigt. Lägst antal slag vinner.'],['race','Kapplöpning','Först i hål får 5 poäng, sedan 3, 2 och 1.'],['kaos','Kaos','Lägst antal slag vinner, men ni kan sabba för varandra. Stjärnor ger fler sabotage.']];
+const RULE0 = { b:0, s:1, n:9 }, rulesOf = o => ({ b:o && o.b ? 1 : 0, s:o && [0,1,2].includes(o.s) ? o.s : 1, n:o && [3,6,9].includes(o.n) ? o.n : 9 });
 const okMode = m => m === 'cup' || MODES.some(q => q[0] === m), isCup = () => G.mode === 'cup';
 const waitS = () => W && Core.isGiant(W.h) ? 150 : 60;
 const store = { get(k,d) { try { return JSON.parse(localStorage.getItem('kg.'+k)) ?? d; } catch { return d; } }, set(k,v) { try { localStorage.setItem('kg.'+k, JSON.stringify(v)); } catch {} } };
@@ -31,11 +32,16 @@ const count = () => Object.keys(SETS).reduce((a,k) => a+SETS[k].items.filter((_,
 /* solo levels: every hole keeps up to three stars (1 finished, 2 par or better, 4 all floating stars), and stars open new worlds */
 let lv = store.get('lv',null); if (!lv || typeof lv !== 'object') { lv = {}; for (let i = 0; i < MIX; i++) if (stats['clr'+i]) lv[i] = Array(9).fill(1); }
 const maskOf = (w,h) => ((lv[w]||[])[h]|0), bits = m => (m&1)+(m>>1&1)+(m>>2&1), starsIn = w => COURSES[w].holes.reduce((a,_,h) => a+bits(maskOf(w,h)),0), starsAll = () => ORDER.reduce((a,w) => a+starsIn(w),0);
-const cleared = w => COURSES[w].holes.every((_,h) => maskOf(w,h)&1), need = k => k*13, open = w => { const k = ORDER.indexOf(w); return k === 0 || ORDER.slice(0,k).every(q => cleared(q)) && starsAll() >= need(k); };
-const cupOpen = i => CUPS[i].ws.every(open), openCourse = i => i < MIX ? open(i) : i === MIX ? ORDER.filter(open).length >= 3 : i === DAILY || cupOpen(i-CUP0);
+const cleared = w => COURSES[w].holes.every((_,h) => maskOf(w,h)&1);
+/* score: par gives 100, every shot better 50 more, every shot worse 20 less (at least 20), all floating stars 25 more. The best round of each hole counts */
+const best = store.get('best',{}), bestOf = (w,h) => ((best[w]||[])[h]|0) || (maskOf(w,h)&2 ? COURSES[w].holes[h].par : maskOf(w,h)&1 ? COURSES[w].holes[h].par+2 : 0);
+const worth = (n,par,all) => !n ? 0 : Math.max(20,100+(n <= par ? (par-n)*50 : (par-n)*20))+(all ? 25 : 0), scoreAt = (w,h) => worth(bestOf(w,h),COURSES[w].holes[h].par,maskOf(w,h)&4), scoreIn = w => COURSES[w].holes.reduce((a,_,h) => a+scoreAt(w,h),0), scoreAll = () => ORDER.reduce((a,w) => a+scoreIn(w),0);
+const GOALS = [[500,'Brons'],[900,'Silver'],[1200,'Guld']], medalOf = n => GOALS.filter(g => n >= g[0]).length, goalTxt = n => { const g = GOALS[medalOf(n)]; return g ? `${g[1]} vid ${g[0]}` : 'Guld! Slå ditt rekord'; };
+function record(p) { // the owner's best number of shots on every hole of the worlds, whatever the game
+  if (p !== P[0] || !p.ball.holed) return; const h = hole(), w = COURSES.findIndex(q => q.holes.includes(h)); if (w < 0) return; const k = COURSES[w].holes.indexOf(h), was = bestOf(w,k); if (!was || p.st < was || !(best[w]||[])[k]) { (best[w] = best[w] || Array(9).fill(0))[k] = was ? Math.min(was,p.st) : p.st; store.set('best',best); } }
 
 let me = { name:store.get('name',''), get ch() { return safe('ch',gear.ch); } }, lch = [], screen = 'menu', kind = 'solo', num = 2;
-let pick = { course:0, mode:'slag', tab:'w' }, rep = null, repAt = 0, repOf = null;
+let pick = { course:0, mode:'slag', tab:'w', o:{ ...RULE0,...rulesOf(store.get('rules',null)) } }, rules = false, rep = null, repAt = 0, repOf = null;
 let G = null;          // running game {id,course,mode,hole,ph}
 let W = null, P = [], cur = 0, clock = 0, start = 0, firstDone = 0, boardAt = 0;
 let aim = null, keyAim = null, overview = 0, camx = 0, camy = 0, camz = 1, parts = [], muted = store.get('mute',false), last = 0, acc = 0, starTaken = {};
@@ -71,7 +77,7 @@ const net = { code:'', room:null, state:'wait', t0:Date.now()+Math.random(), v:0
 function plug() { const room = net.room, dead = () => { if (net.room === room) { net.state = 'none'; refresh(); } };
   net.room.onPeers(onPeers, dead); net.room.onConnection(ok => { if (net.state !== 'none') { net.state = ok ? 'ok' : 'wait'; refresh(); } }, dead); }
 // on the open web page friends meet with a code, also carried by the link (?k=CODE)
-function enter(code) { if (!code) return; if (net.room) net.room.close(); sig = ''; net.v = 0; net.sent = ''; net.t0 = Date.now()+Math.random(); net.code = code; net.state = 'wait'; net.room = Net.room(code); try { history.replaceState(null,'','?k='+code); } catch {} hello(); plug(); refresh(); }
+function enter(code) { if (!code) return; if (net.room) net.room.close(); sig = ''; net.v = 0; net.lv = 0; net.sent = ''; net.t0 = Date.now()+Math.random(); net.code = code; net.state = 'wait'; net.room = Net.room(code); try { history.replaceState(null,'','?k='+code); } catch {} hello(); plug(); refresh(); }
 function leave() { if (!net.room) return; net.room.close(); net.room = null; net.code = ''; net.state = 'wait'; try { history.replaceState(null,'',location.pathname); } catch {} }
 let lock = null; const stayAwake = async () => { try { if (!document.hidden && navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); } catch {} }; document.addEventListener('visibilitychange',() => { if (lock) stayAwake(); });
 const hello = () => send({ in:1, n:me.name, c:me.ch, ht:gear.ht, cl:gear.cl, bl:gear.bl, tr:gear.tr, t0:net.t0 });
@@ -86,31 +92,35 @@ function people() { // everyone who pressed "Spela med kompisar", oldest first, 
   return l;
 }
 const send = p => { if (net.room) net.room.presence(p).catch(() => {}); };
-function pushGame(g) { net.v++; const s = { v:net.v, id:g.id, course:g.course, mode:g.mode, hole:g.hole, ph:g.ph }; send({ g:s }); adopt(s); }
+function pushGame(g) { net.v++; const s = { v:net.v, id:g.id, course:g.course, mode:g.mode, hole:g.hole, ph:g.ph, o:g.o }; send({ g:s }); adopt(s); }
 function adopt(g) {
   net.v = Math.max(net.v, g.v);
-  if (kind !== 'net' || (screen !== 'setup' && !G)) return;
+  if (kind !== 'net' || (screen !== 'setup' && screen !== 'shop' && !G)) return;
   if (!G && g.ph === 'end') return;
   if (G && G.id === g.id && G.hole === g.hole && G.ph === g.ph) return;
   const fresh = !G || G.id !== g.id, move = fresh || G.hole !== g.hole;
-  G = { id:g.id, course:g.course, mode:g.mode, hole:g.hole, ph:g.ph };
+  G = { id:g.id, course:g.course, mode:g.mode, hole:g.hole, ph:g.ph, o:rulesOf(g.o) };
   if (fresh) { const old = store.get('run',null); P = [Object.assign(newPlayer('me',me.name,me.ch),kitOf())]; cur = 0; if (old && old.id === G.id) Object.assign(P[0], { sc:old.sc, tm:old.tm, inv:old.inv }); }
   if (move && g.ph !== 'end') loadHole();
   if (g.ph === 'end') showBoard(true);
   syncRemote();
 }
+/* the lobby is shared: whoever changes world, mode or rules changes it for all. Highest v wins */
+function chose() { store.set('rules',pick.o); if (kind !== 'net' || !net.room) return; net.lv = (net.lv||0)+1; send({ lb:{ v:net.lv, t:pick.tab, c:pick.course, m:pick.mode, o:pick.o } }); }
+function lobby() { if (G) return; let top = null; for (const p of people()) { const l = p.d.lb; if (l && Number.isSafeInteger(l.v) && l.v > 0 && l.v < 1e9 && 'wcd'.includes(l.t) && Number.isInteger(l.c) && l.c >= 0 && l.c < CUP0+CUPS.length && MODES.some(q => q[0] === l.m) && (!top || l.v > top.l.v || (l.v === top.l.v && p.peer > top.by))) top = { l, by:p.peer, self:p.self }; }
+  if (!top || top.self) return; const { v, t, c, m, o } = top.l, s = { v, t, c, m, o:rulesOf(o) }; net.lv = v; pick.tab = t; pick.course = c; pick.mode = m; pick.o = s.o; const own = people().find(p => p.self); if (own && JSON.stringify(own.d.lb) !== JSON.stringify(s)) send({ lb:s }); }
 const okGame = g => g && typeof g.id === 'string' && g.id.length < 20 && Number.isInteger(g.course) && g.course >= 0 && g.course < CUP0+CUPS.length && Number.isInteger(g.hole) && holesOf(g)[g.hole] && Number.isSafeInteger(g.v) && g.v > 0 && g.v < 1e9 && okMode(g.mode) && (g.mode === 'cup') === (g.course >= CUP0);
 function onPeers() {
   if (kind !== 'net') return;
   let best = null; for (const p of people()) { const g = p.d.g; if (okGame(g) && (!best || g.v > best.v || (g.v === best.v && g.id+p.peer > best.id+best.by))) best = { ...g, by:p.peer }; }
   if (best && (best.v > net.v || (best.v === net.v && G && best.id !== G.id))) { const { by, ...g } = best; send({ g }); adopt(g); }
-  syncRemote(); refresh();
+  lobby(); syncRemote(); refresh();
 }
 function syncRemote() {
   if (!G || kind !== 'net' || !P.length) return;
-  const l = people(), old = new Map(P.map(p => [p.key,p])), self = P[0], out = [self];
+  const l = people(), old = new Map(P.map(p => [p.key,p])), self = P[0], out = [self]; for (const q of l) if (q.self) self.peer = q.peer;
   for (const q of l) {
-    if (q.self) { self.ch = q.ch; self.name = q.name; self.peer = q.peer; continue; }
+    if (q.self) { self.key = 'me'; self.ch = q.ch; self.name = q.name; self.peer = q.peer; continue; }
     if (q.d.j !== G.id) continue;
     const p = old.get(q.peer) || { key:q.peer, remote:true, swing:9 }, b = Array.isArray(q.d.b) ? q.d.b : [];
     p.ch = q.ch; p.name = q.name; for (const [a,b] of [['hat','ht'],['cl','cl'],['bl','bl'],['tr','tr']]) p[a] = nn(q.d[b],0,0,SETS[b].items.length-1)|0;
@@ -119,6 +129,8 @@ function syncRemote() {
     p.sc = nums(q.d.sc); p.tm = nums(q.d.tm); p.hi = q.d.hi; p.done = !!q.d.dn; p.st = nn(q.d.st,0,0,99);
     if (p.hi === G.hole && b.length >= 5) { p.tx = nn(b[0]); p.ty = nn(b[1]); p.fx = nn(b[2]); p.fy = nn(b[3]); p.dir = b[4] < 0 ? -1 : 1; p.rot = nn(b[5],0,-4,4); if (p.x === undefined || p.lh !== G.hole) { p.x = p.tx; p.y = p.ty; p.lh = G.hole; } }
     if (nn(q.d.sh) !== p.sh) { if (p.sh !== undefined && q.d.sh) p.swing = 0; p.sh = nn(q.d.sh); }
+    p.rr = q.d.r === 1 || q.d.r === true; { const L = Array.isArray(q.d.kn) ? q.d.kn.filter(k => Array.isArray(k) && Number.isSafeInteger(k[1])).slice(0,4) : [], was = p.kn; p.kn = L.reduce((a,k) => Math.max(a,k[1]),was||0);
+      if (was !== undefined && G.o && G.o.b) for (const k of L) if (k[1] > was && k[0] === self.peer && k[4] === G.hole && self.ball && !self.done) { if (self.ball.rest) say(H(`${q.name} knuffade din boll!`,`${q.name} körde på dig, den jäveln!`,`${q.name} försökte döda din boll!`),1600); clank(self.ball.x,self.ball.y,300); shove(self,nn(k[2],0,-1200,1200),nn(k[3],0,-1200,1200)); } }
     const e = Array.isArray(q.d.e) ? q.d.e : null; if (e && e[1] !== p.ek) { if (p.ek !== undefined || G.hole) shout(p, nn(e[0],0,0,3)|0); p.ek = e[1]; }
     out.push(p);
   }
@@ -126,7 +138,7 @@ function syncRemote() {
 }
 function publish(now) { // own state, about 12 times a second and only when it changed
   if (kind !== 'net' || !net.room || !G || now-net.at < 80) return;
-  const p = P[0], b = p.ball, r = Math.round, s = { j:G.id, hi:G.hole, b:[r(b.x),r(b.y),r(p.fx),r(p.fy),p.dir,r((p.rot||0)*50)/50], st:p.st, dn:p.done?1:0, sc:p.sc, tm:p.tm, sh:p.shots|0 }, k = JSON.stringify(s);
+  const p = P[0], b = p.ball, r = Math.round, s = { j:G.id, hi:G.hole, b:[r(b.x),r(b.y),r(p.fx),r(p.fy),p.dir,r((p.rot||0)*50)/50], st:p.st, r:b.rest?1:0, dn:p.done?1:0, sc:p.sc, tm:p.tm, sh:p.shots|0 }, k = JSON.stringify(s);
   if (k !== net.sent) { net.sent = k; net.at = now; send(s); }
 }
 
@@ -134,16 +146,16 @@ function publish(now) { // own state, about 12 times a second and only when it c
 const newPlayer = (key, name, ch) => ({ key, name:name || CH[ch].name, ch, sc:[], tm:[], inv:[0,1,1,1,1,1,1], hat:0, cl:0, bl:0, tr:0, sab:-1, rot:0, st:0, done:false, dir:1, swing:9, shots:0 });
 const mixes = {};
 function holesOf(g) { // the mixed course is shuffled from the game id, so every phone gets the same holes
-  if (g.course < MIX) return COURSES[g.course].holes; if (g.course >= CUP0) return CUPS[g.course-CUP0].holes; if (g.course === DAILY) { const m = /^d(\d{5})-/.exec(g.id); return [Core.daily(m ? +m[1] : Core.dayNow())]; }
-  if (mixes[g.id]) return mixes[g.id]; let s = 7; for (const k of g.id) s = (s*31+k.charCodeAt(0))>>>0;
+  const n = g.o ? g.o.n : 9; if (g.course < MIX) return n < 9 ? COURSES[g.course].holes.slice(0,n) : COURSES[g.course].holes; if (g.course >= CUP0) return CUPS[g.course-CUP0].holes; if (g.course === DAILY) { const m = /^d(\d{5})-/.exec(g.id); return [Core.daily(m ? +m[1] : Core.dayNow())]; }
+  if (mixes[g.id]) return mixes[g.id].slice(0,n); let s = 7; for (const k of g.id) s = (s*31+k.charCodeAt(0))>>>0;
   const all = COURSES.filter((_,i) => i !== 7).flatMap(x => x.holes), out = []; while (out.length < 9) { s = (Math.imul(s,1664525)+1013904223)>>>0; out.push(all.splice(Math.floor(s/4294967296*all.length),1)[0]); }
-  return mixes[g.id] = out;
+  mixes[g.id] = out; return out.slice(0,n);
 }
 const themeOf = h => h.theme ?? COURSES.find(x => x.holes.includes(h)).theme;
 const course = () => ({ name:nameOf(G.course), holes:holesOf(G) }), hole = () => holesOf(G)[G.hole];
 function loadHole() {
   W = Core.build(hole()); W.th = themeOf(hole()); clock = 0; blots = []; wobble = 0; slow = 0; shake = 0; start = Core.isGiant(W.h) ? 3.6 : 2; firstDone = 0; boardAt = 0; aim = keyAim = null; overview = 2; parts = []; starTaken = {}; acc = 0; rep = null; repAt = 0; repOf = null; $('hud').classList.remove('off');
-  P.forEach(p => { if (p.remote) return; p.ball = Core.ball(W); { const a = SETS.cl.items[p.cl], b = SETS.bl.items[p.bl]; for (const k of ['mv','mg','me','mr']) p.ball[k] = (a[k]||1)*(b[k]||1); } p.st = 0; p.done = p.sc[G.hole] != null; p.fx = W.h.tee; p.fy = W.ty; p.dir = W.cx > W.h.tee ? 1 : -1; p.pw = 0; p.rot = 0; p.soap = 0; p.trail = []; if (G.mode === 'kaos' && p.sab < 0) p.sab = Math.floor(Math.random()*3); p.swing = 9; p.joy = 0; p.bub = null; p.rec = []; });
+  P.forEach(p => { if (p.remote) return; p.ball = Core.ball(W); p.shoved = 0; p.sep = {}; if (G.o && G.o.s !== 1) p.inv = G.o.s ? [0,3,3,3,3,3,3] : [0,0,0,0,0,0,0]; { const a = SETS.cl.items[p.cl], b = SETS.bl.items[p.bl]; for (const k of ['mv','mg','me','mr']) p.ball[k] = (a[k]||1)*(b[k]||1); } p.st = 0; p.done = p.sc[G.hole] != null; p.fx = W.h.tee; p.fy = W.ty; p.dir = W.cx > W.h.tee ? 1 : -1; p.pw = 0; p.rot = 0; p.soap = 0; p.trail = []; if (G.mode === 'kaos' && p.sab < 0) p.sab = Math.floor(Math.random()*3); p.swing = 9; p.joy = 0; p.bub = null; p.rec = []; });
   cur = 0; camx = W.h.w/2; camy = 300; camz = .1; show('game'); say(isCup() && G.hole%3 === 0 ? `Etapp ${G.hole/3+1} av 3: ${COURSES[CUPS[G.course-CUP0].ws[G.hole/3]].name}` : G.course === DAILY ? 'Dagens hål: '+hole().name : `Hål ${G.hole+1}: ${hole().name}`, 1900); hud();
   if (kind === 'local') setTimeout(() => G && screen === 'game' && P.length > 1 && say(P[cur].name+' börjar'), start*1000+100);
 }
@@ -166,14 +178,14 @@ function events(p, ev) {
     if (e[0] === 'pop') { SFX.pop(); shake = 9; shards(e[1],e[2],18); ring(e[1],e[2],'#ff3d2e',80); word('POFF!',e[1],e[2]-46,'#ff3d2e'); lost(p,H('Aj, spetsigt!','Aj, rakt i skinkan!','Rakt genom hjärtat!')+' Ett extra slag'); }
     if (e[0] === 'hole') { SFX.suck(); shake = 6; for (let i = 0; i < 4; i++) ring(e[1],e[2],'#ff5fae',150-i*30,-1); word('SLUUURP',e[1],e[2]-60,'#ff5fae'); lost(p,H('Uppslukad!','Rymden rapade!','Borta för evigt!')+' Ett extra slag'); }
     if (e[0] === 'rest') rested(p);
-    if (e[0] === 'holed') { const one = p.st === 1, good = p.st <= hole().par, w = W; SFX.hole(); p.fx = W.cx-26; p.fy = W.cy; p.rot = 0; p.joy = 1; confetti(W.cx,W.cy-10,one ? 150 : good ? 90 : 40); ring(W.cx,W.cy,'#ffd21f',130); slow = calm ? 0 : .5; shake = 6; flash = good ? .5 : .2; buzz(one ? [60,40,60,40,120] : 50);
+    if (e[0] === 'holed') { const shoved = p.shoved; if (shoved) { p.st = Math.max(1,p.st); p.shoved = 0; word('INKNUFFAD!',W.cx,W.cy-175,'#ff6fb5'); } const one = p.st === 1 && !shoved, good = p.st <= hole().par, w = W; SFX.hole(); p.fx = W.cx-26; p.fy = W.cy; p.rot = 0; p.joy = 1; confetti(W.cx,W.cy-10,one ? 150 : good ? 90 : 40); ring(W.cx,W.cy,'#ffd21f',130); slow = calm ? 0 : .5; shake = 6; flash = good ? .5 : .2; buzz(one ? [60,40,60,40,120] : 50);
       if (one || p.st < hole().par) for (let i = 0; i < 6; i++) setTimeout(() => W === w && firework(w.cx+(Math.random()-.5)*500,w.cy-160-Math.random()*220), 250+i*260);
-      finish(p, Math.min(p.st,MAXS)); say(one ? H('Hole in one!','Hole in one! Sjukt fräckt!','Hole in one! Dödligt bra!') : NAMES[p.st-hole().par] || `I hål på ${p.st}`, 2000);
+      const pre = G.lv ? scoreIn(G.course) : 0; finish(p, Math.min(p.st,MAXS)); record(p); if (G.lv) G.pre = pre; say(one ? H('Hole in one!','Hole in one! Sjukt fräckt!','Hole in one! Dödligt bra!') : NAMES[p.st-hole().par] || `I hål på ${p.st}`, 2000);
       if (replays && !calm && (one || p.st < hole().par || good && Math.hypot(p.f0[0]-W.cx,p.f0[1]-W.cy) > 620) && p.rec.length > 30) { p.rec.push([b.x,b.y,clock,p.spin||0]); repOf = p; repAt = performance.now()+1500; }
-      const prize = (one ? 25 : p.st < hole().par ? 12 : good ? 7 : 4)+(Core.isGiant(W.h) ? 8 : 0); pay(prize); word('+'+prize+' mynt',W.cx,W.cy-130,'#ffd21f'); if (first(p)) { bump('holes'); if (one || Math.hypot(b.lx-W.cx,b.ly-W.cy) > 450) { bump('hio'); if (!one) word('DRÖMSLAG!',W.cx,W.cy-175,'#5fe0ff'); } if (p.st < hole().par) bump('birdie'); } after(p); }
+      const prize = (one ? 25 : p.st < hole().par ? 12 : good ? 7 : 4)+(Core.isGiant(W.h) ? 8 : 0); pay(prize); word('+'+prize+' mynt',W.cx,W.cy-130,'#ffd21f'); if (first(p)) { bump('holes'); if (one || Math.hypot(b.lx-W.cx,b.ly-W.cy) > 450) { bump('hio'); if (!one) word('DRÖMSLAG!',W.cx,W.cy-175,'#5fe0ff'); } if (p.st < hole().par) bump('birdie'); } if (shoved && p !== mine()) hud(); else after(p); }
   }
 }
-function lost(p, t) { p.st++; p.trail = []; say(t); rested(p); }
+function lost(p, t) { if (p.shoved) t = H('Knuffad! Inget extra slag','Knuffad i skiten! Inget extra slag','Mördad av en kompis! Inget extra slag'); else p.st++; p.trail = []; say(t); rested(p); }
 const first = p => p === P[0]; // challenges count for the phone's owner
 function hitBy(name, k) {
   if (!P[0] || P[0].done) return; say(`${name} ${SABH[k]}`,2200); SFX.sab(); buzz(80); shake = 10;
@@ -183,6 +195,7 @@ function hitBy(name, k) {
 let sabN = Date.now(); function sabotage() { const p = P[0]; if (!G || p.sab < 0) return; send({ k:[p.sab,++sabN] }); say(SAB[p.sab]+' skickad!'); SFX.sab(); p.sab = -1; hud(); }
 function rested(p) {
   const b = p.ball, tilt = b.on < 0 && Math.abs(b.nx) > .12; p.rot = tilt ? Math.atan2(b.nx,-b.ny) : 0; p.fx = tilt ? b.x-b.nx*Core.R : b.x; p.fy = tilt ? b.y-b.ny*Core.R : b.y+Core.R; p.dir = W.cx >= b.x ? 1 : -1; p.pw = 0;
+  if (p.shoved) { p.shoved = 0; return hud(); }
   if (p.st >= MAXS) { finish(p, MAXS); say(H(`Max ${MAXS} slag`,`Max ${MAXS} slag. Skyll på vinden`,`Dödförklarad efter ${MAXS} slag`)); } after(p);
 }
 function after() { // pass the phone on
@@ -192,9 +205,19 @@ function after() { // pass the phone on
 function fire(ang, pow) {
   const p = mine(), b = p.ball; if (!canPlay()) return;
   if (clock < wobble) ang += Math.sin(clock*7)*.13;
-  if (p.pw) { p.inv[p.pw]--; if (kind === 'solo') store.set('inv',p.inv); } p.st++; p.shots++; p.dir = Math.cos(ang) < 0 ? -1 : 1; p.swing = 0; overview = 0; p.rec = []; p.f0 = [p.fx,p.fy,p.rot,p.dir];
+  if (p.pw) { p.inv[p.pw]--; if (kind === 'solo') store.set('inv',p.inv); } p.st++; p.shots++; p.dir = Math.cos(ang) < 0 ? -1 : 1; p.swing = 0; overview = 0; p.rec = []; p.sep = {}; p.f0 = [p.fx,p.fy,p.rot,p.dir];
   Core.shoot(b, ang, pow, p.pw); if (p.pw > 2) say(PWH[p.pw],1800); SFX.hit(pow); if (p.cl === 7) SFX.chord(); if (p.cl === 13) SFX.honk(); if (p.ch === 16 && hum) SFX.fart(.4); if (p.cl === 9) shards(b.x,b.y,8); if (p.soap) { b.soap = 1; p.soap = 0; } p.trail = []; puff(b.x,b.y+4,6+pow*12,TH[W.th].hatch); if (pow > .85) { ring(b.x,b.y,'#fff',50); shake = 4; } if (p.pw === 5) SFX.boom(); buzz(15); hud();
 }
+/* balls that knock each other (a lobby rule). The phone whose ball moves decides, and tells the other phone how hard its ball was hit */
+const TOUCH = 18; let kn = [], knN = Date.now();
+function shove(q, vx, vy) { const b = q.ball; if (!b || q.done) return; if (b.rest) { Object.assign(b,{ lx:b.x, ly:b.y, lon:b.on, lox:b.ox, loy:b.oy, rest:false, on:-1, still:0, fly:0, pcd:0, vx:0, vy:0, pw:0, use:0 }); q.shoved = 1; q.rec = []; q.f0 = [q.fx,q.fy,q.rot,q.dir]; q.trail = []; q.sep = {}; if (q === mine()) { aim = keyAim = charge = null; hold = 0; } } b.vx += vx; b.vy += vy-30; if (q === P[0]) buzz(40); hud(); }
+function clank(x, y, v) { SFX.bounce(1); ring(x,y,'#fff',46); word(H('KLONK!','KLONK!','KROSS!'),x,y-40,'#ffd21f'); shake = Math.max(shake,Math.min(9,v/60)); }
+function collide(q) {
+  const a = q.ball; q.sep = q.sep || {};
+  for (const o of P) { if (o === q || o.done || !o.st || !q.st || (o.remote && (o.hi !== G.hole || !o.rr || o.tx === undefined || clock < (o.ghost||0)))) continue;
+    const X = o.remote ? o.tx : o.ball.x, Y = o.remote ? o.ty : o.ball.y, dx = X-a.x, dy = Y-a.y, d = Math.hypot(dx,dy); if (d > TOUCH+6) { q.sep[o.key] = 1; continue; } if (d >= TOUCH || !d || !q.sep[o.key]) continue;
+    const nx = dx/d, ny = dy/d, still = o.remote || o.ball.rest, v = (a.vx-(still ? 0 : o.ball.vx))*nx+(a.vy-(still ? 0 : o.ball.vy))*ny; if (v < 25) continue; q.sep[o.key] = 0; const k = v*.94; a.vx -= k*nx; a.vy -= k*ny; clank((a.x+X)/2,(a.y+Y)/2,v);
+    if (o.remote) { o.ghost = clock+.6; kn = [...kn,[o.key,++knN,Math.round(k*nx),Math.round(k*ny),G.hole]].slice(-4); send({ kn }); } else shove(o,k*nx,k*ny); } }
 const canPlay = () => { const p = mine(); return screen === 'game' && G && p && !p.done && p.ball.rest && clock >= start && !rep && !repAt; };
 function checkEnd() {
   if (screen !== 'game' || !G) return;
@@ -220,21 +243,22 @@ function reward() { // once per finished round
   if (store.get('paid','') === G.id) return; store.set('paid',G.id); const p = P[0], n = course().holes.length, all = p.tm.length >= n && p.tm.slice(0,n).every(v => v != null); let got = 20;
   if (G.course === DAILY) { got = 0; if (all) { const day = Core.dayNow(), o = store.get('daily',{}), was = o.d === day ? o.b : 0; if (!was) { got += 60; bump('daily'); } if (p.sc[0] < hole().par && !(was && was < hole().par)) got += 40; if (!was || p.sc[0] < was) { store.set('daily',{ d:day, b:p.sc[0] }); G.rec = 1; } } }
   else if (isCup()) { const k = placeOf(p), o = store.get('cups',{}), i = G.course-CUP0; got = [0,150,80,50,20][k]; if (k < 4 && (!o[i] || k < o[i])) { o[i] = k; store.set('cups',o); } if (k === 1) bump('gold'); }
-  else if (all) { got += 40; if (G.course < MIX) bump('clr'+G.course); }
+  else if (all) { got += 40; if (G.course < MIX && n === 9) bump('clr'+G.course); }
   if (kind === 'net' && P.length > 1 && P.every(q => q === p || (byPts() ? total(q) <= total(p) : total(q) >= total(p)))) { got += 40; bump('wins'); } pay(got); G.got = got; }
 function showBoard(end) { if (end) { G.ph = 'end'; reward(); if (isCup()) SFX.fanfare(); const w = W; for (let i = 0; i < 9; i++) setTimeout(() => w && W === w && firework(camx+(Math.random()-.5)*vw/camz*.8,camy-Math.random()*vh/camz*.4), i*320); } autoAt = performance.now()+15000; show('board'); drawBoard(); }
 function levelDone() { // solo level: hand out stars, open worlds
-  const p = P[0], w = G.course, h = G.hole, was = maskOf(w,h), wasOpen = ORDER.filter(open), clear = cleared(w), got = p.ball.holed ? 1|(p.st <= hole().par ? 2 : 0)|(W.star.every((_,i) => starTaken['0:'+i]) ? 4 : 0) : 0;
-  (lv[w] = lv[w] || Array(9).fill(0))[h] = was|got; { const o = store.get('lv',null); if (o && typeof o === 'object') for (let i = 0; i < MIX; i++) if (Array.isArray(o[i])) lv[i] = Array.from({ length:9 }, (_,k) => (o[i][k]|0)&7|((lv[i]||[])[k]|0)); } store.set('lv',lv); // never save fewer stars than are already there G.stars = got; G.new = bits(got&~was); if (G.new) pay(G.new*5); if (!clear && cleared(w)) { bump('clr'+w); pay(60); }
-  G.opened = ORDER.filter(q => open(q) && !wasOpen.includes(q))[0]; G.ph = 'end'; if (G.opened !== undefined) SFX.fanfare(); else if (got) SFX.star(); show('board'); drawBoard();
+  const p = P[0], w = G.course, h = G.hole, was = maskOf(w,h), clear = cleared(w), got = p.ball.holed ? 1|(p.st <= hole().par ? 2 : 0)|(W.star.every((_,i) => starTaken['0:'+i]) ? 4 : 0) : 0;
+  (lv[w] = lv[w] || Array(9).fill(0))[h] = was|got; { const o = store.get('lv',null); if (o && typeof o === 'object') for (let i = 0; i < MIX; i++) if (Array.isArray(o[i])) lv[i] = Array.from({ length:9 }, (_,k) => (o[i][k]|0)&7|((lv[i]||[])[k]|0)); } store.set('lv',lv);
+  /* above: never save fewer stars than are already there */ G.stars = got; G.new = bits(got&~was); if (G.new) pay(G.new*5); if (!clear && cleared(w)) { bump('clr'+w); pay(60); }
+  const now = scoreIn(w), pre = G.pre ?? now; G.pts = [worth(p.ball.holed ? p.st : 0,hole().par,got&4),now,now > pre,medalOf(now) > medalOf(pre) ? GOALS[medalOf(now)-1][1] : '']; G.ph = 'end'; if (G.pts[3]) { SFX.fanfare(); pay(50); } else if (got) SFX.star(); show('board'); drawBoard();
 }
-const nextLevel = () => { if (!(maskOf(G.course,G.hole)&1)) return null; if (G.hole < COURSES[G.course].holes.length-1) return [G.course,G.hole+1]; const n = ORDER[ORDER.indexOf(G.course)+1]; return n !== undefined && open(n) ? [n,0] : null; };
+const nextLevel = () => { if (G.hole < COURSES[G.course].holes.length-1) return [G.course,G.hole+1]; const n = ORDER[ORDER.indexOf(G.course)+1]; return n !== undefined ? [n,0] : null; };
 const STARS = m => [1,2,4].map(b => `<i class="${m&b ? 'on' : ''}">★</i>`).join('');
 function drawBoard() {
   if (!G) return; const end = G.ph === 'end'; $('oS').hidden = !G.lv; $('bAgain').hidden = !G.lv && !(end && kind !== 'net' && G.course === DAILY); $('pod').hidden = !(end && !G.lv && isCup()); $('board').classList.toggle('two',!$('pod').hidden); $('bLeave').textContent = G.lv ? 'Till världarna' : 'Till menyn';
-  if (G.lv) { const p = P[0], m = G.stars, nx = nextLevel(), k = ORDER.indexOf(G.course), o = ORDER[k+1];
+  if (G.lv) { const p = P[0], m = G.stars, nx = nextLevel();
     $('oT').textContent = m ? (m === 7 ? H('Perfekt!','Perfekt, din råtta!','Kusligt perfekt!') : 'Banan klar!') : H('Nästan!','Pinsamt nära!','Dödförklarad!');
-    $('oS').innerHTML = STARS(m); $('oP').textContent = G.opened !== undefined ? `Ny värld öppen: ${COURSES[G.opened].name}!` : G.new ? `${G.new} ${G.new > 1 ? 'nya stjärnor' : 'ny stjärna'} och ${G.new*5} mynt. Du har ${starsAll()} stjärnor.` : G.hole === 8 && m && o !== undefined && !open(o) ? (ORDER.slice(0,k+1).every(cleared) ? `${COURSES[o].name} öppnar vid ${need(k+1)} stjärnor. Du har ${starsAll()}.` : 'Klara alla banor i världen för att gå vidare.') : `Du har ${starsAll()} stjärnor.`;
+    $('oS').innerHTML = STARS(m); $('oP').textContent = G.pts[3] ? `${G.pts[3]} i ${course().name}! ${G.pts[1]} poäng och 50 mynt.` : `${G.pts[0]} poäng på banan. ${course().name}: ${G.pts[1]} poäng${G.pts[2] ? ', nytt rekord!' : ` (${goalTxt(G.pts[1])})`}`;
     $('oL').innerHTML = [['Klara banan',1],[`Par ${hole().par} eller bättre (du slog ${p.st})`,2],['Ta alla stjärnor som svävar',4]].map(([t,b]) => `<div class="${m&b ? '' : 'miss'}"><b>${t}</b><span class="num">${m&b ? '★' : maskOf(G.course,G.hole)&b ? 'Tagen' : ''}</span></div>`).join('');
     $('bNext').hidden = !nx; $('bNext').textContent = nx && nx[0] !== G.course ? 'Till '+COURSES[nx[0]].name : 'Nästa bana'; $('bAgain').textContent = 'Försök igen'; $('bAgain').classList.toggle('go',!nx); return; }
   $('bNext').hidden = false; $('bAgain').classList.remove('go'); $('bAgain').textContent = 'Försök igen';
@@ -254,22 +278,23 @@ function next() {
   const g = { ...G }; if (g.hole === course().holes.length-1) g.ph = 'end'; else g.hole++;
   if (kind === 'net') pushGame(g); else { G = g; g.ph === 'end' ? showBoard(true) : loadHole(); }
 }
-function quitGame() { G = null; W = null; P = []; net.sent = ''; if (kind === 'net') send({ j:null, hi:null, b:null, st:null, dn:null, sc:null, tm:null, sh:null }); }
-function toMenu() { quitGame(); if (kind === 'net') send({ in:null, g:null, e:null, n:null, c:null, t0:null, ht:null, cl:null, bl:null, tr:null, k:null }); if (WEB) leave(); kind = 'solo'; net.v = 0; show('menu'); }
+function quitGame() { G = null; W = null; P = []; net.sent = ''; if (kind === 'net') send({ j:null, hi:null, b:null, st:null, dn:null, sc:null, tm:null, sh:null, r:null }); }
+function toMenu() { quitGame(); if (kind === 'net') send({ in:null, g:null, e:null, n:null, c:null, t0:null, ht:null, cl:null, bl:null, tr:null, k:null, kn:null, lb:null }); if (WEB) leave(); kind = 'solo'; net.v = 0; show('menu'); }
 
 function playLevel(w, h) { kind = 'solo'; P = [Object.assign(newPlayer('l0',me.name,me.ch),kitOf(),{ inv:bag() })]; G = { id:Math.random().toString(36).slice(2,10), course:w, mode:'slag', hole:h, ph:'play', lv:1 }; loadHole(); }
 const bag = () => { const a = store.get('inv',null); return Array.isArray(a) && a.length === 7 ? a.map(v => nn(v,0,0,99)|0) : [0,3,3,3,3,3,3]; };
 function again() { if (!G || kind === 'net') return; if (G.lv) return playLevel(G.course,G.hole); if (G.course === DAILY) { const k = kind; quitGame(); kind = k; pick.tab = 'd'; begin(); } }
-function toMap() { const w = G ? (G.opened ?? G.course) : null; quitGame(); kind = 'solo'; if (w !== null && w < MIX) mapW = w; show('map'); }
+function toMap() { const w = G ? G.course : null; quitGame(); kind = 'solo'; if (w !== null && w < MIX) mapW = w; show('map'); }
 
 /* ---------- world map ---------- */
-let mapW = store.get('mapw',0); const LOCK = '<svg viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>';
+let mapW = store.get('mapw',0);
 function thumb(v, w) { const x = v.getContext('2d'), q = Core.build(COURSES[w].holes[w === 7 ? 0 : 0]), W0 = 620, H0 = W0*v.height/v.width, z = v.width/W0, X = q.h.tee+230, Y = q.ty-H0*.12; x.setTransform(z,0,0,z,v.width/2-X*z,v.height/2-Y*z); q.once = 1; q.view = [X-W0/2,X+W0/2]; Draw.world(x,q,1.3,COURSES[w].theme,{ x:X,y:Y,w:W0,h:H0 }); Draw.figure(x,q.h.tee-17,q.ty,safe('ch',[0,1,2,12,13,14,11,6,15,7,17,10][w]),1,0,0,1,'#1a1f33',1.5); }
 function map() {
-  if (!open(mapW)) mapW = 0; store.set('mapw',mapW); const n = starsAll(); $('mpS').textContent = `★ ${n} av ${MIX*27}`;
-  if (!$('worlds').children.length) { $('worlds').innerHTML = ORDER.map((w,k) => `<button type="button" id="w${w}"><canvas width="300" height="170"></canvas><b>${k+1}. ${COURSES[w].name}</b><small></small></button>`).join(''); ORDER.forEach(w => { try { thumb($('w'+w).querySelector('canvas'),w); } catch {} $('w'+w).onclick = () => { if (open(w)) { mapW = w; SFX.tick(); map(); } else { const k = ORDER.indexOf(w); $('mpT').textContent = `${COURSES[w].name} är låst. ${ORDER.slice(0,k).every(cleared) ? '' : 'Klara alla banor i världarna före'}${ORDER.slice(0,k).every(cleared) || n >= need(k) ? '' : ' och '}${n >= need(k) ? '' : `${ORDER.slice(0,k).every(cleared) ? 'S' : 's'}amla ${need(k)-n} stjärnor till`}.`; } }; }); }
-  ORDER.forEach((w,k) => { const b = $('w'+w), o = open(w); b.classList.toggle('lock',!o); b.setAttribute('aria-pressed',w === mapW); b.querySelector('small').innerHTML = o ? `★ ${starsIn(w)} av 27` : `${LOCK} ${need(k)} ★`; });
-  $('mpT').textContent = COURSES[mapW].name; let ok = true; $('lvls').innerHTML = COURSES[mapW].holes.map((h,i) => { const m = maskOf(mapW,i), can = ok || m; ok = !!(m&1); return `<button type="button" ${can ? '' : 'disabled'} aria-label="Bana ${i+1}, ${h.name}, ${bits(m)} av 3 stjärnor"><b>${can ? i+1 : LOCK}</b><span class="st">${STARS(m)}</span></button>`; }).join('');
+  if (!COURSES[mapW]) mapW = 0; store.set('mapw',mapW); $('mpS').textContent = `${scoreAll()} poäng`;
+  if (!$('worlds').children.length) { $('worlds').innerHTML = ORDER.map((w,k) => `<button type="button" id="w${w}"><canvas width="300" height="170"></canvas><b>${k+1}. ${COURSES[w].name}</b><small></small></button>`).join(''); ORDER.forEach(w => { try { thumb($('w'+w).querySelector('canvas'),w); } catch {} $('w'+w).onclick = () => { mapW = w; SFX.tick(); map(); }; }); }
+  ORDER.forEach(w => { const b = $('w'+w), s = scoreIn(w), k = medalOf(s); b.setAttribute('aria-pressed',w === mapW); b.querySelector('small').innerHTML = `${k ? `<i class="m m${k}"></i>` : ''}${s} p &nbsp;★ ${starsIn(w)}`; });
+  { const s = scoreIn(mapW), H = COURSES[mapW].holes, done = H.filter((_,i) => bestOf(mapW,i)), sum = H.reduce((a,_,i) => a+bestOf(mapW,i),0); $('mpT').innerHTML = `${COURSES[mapW].name} <small>${s} poäng. ${goalTxt(s)}${done.length === 9 ? `. ${sum} slag totalt, par ${H.reduce((a,h) => a+h.par,0)}` : ''}</small>`; }
+  $('lvls').innerHTML = COURSES[mapW].holes.map((h,i) => { const m = maskOf(mapW,i), n = bestOf(mapW,i); return `<button type="button" aria-label="Bana ${i+1}, ${h.name}, ${n ? 'bäst '+n+' slag, ' : ''}${bits(m)} av 3 stjärnor"><b>${i+1}</b><small>${n ? n+' slag' : 'par '+h.par}</small><span class="st">${STARS(m)}</span></button>`; }).join('');
   [...$('lvls').children].forEach((b,i) => b.onclick = () => playLevel(mapW,i));
   { const b = $('w'+mapW), L = $('worlds'); L.scrollLeft = b.offsetLeft-L.offsetLeft-(L.clientWidth-b.clientWidth)/2; }
 }
@@ -289,23 +314,26 @@ function refresh() {
   if (screen === 'board') return drawBoard();
   if (screen === 'game') return hud();
   if (screen !== 'setup') return;
-  fixLocal(); const l = people(), k = JSON.stringify([kind,num,lch,hum,store.get('cups',{}),store.get('daily',{}),starsAll(),pick,net.state,net.code,net.room && net.room.warn,l.map(p => [p.name,p.ch,p.self])]); if (k === sig) return; sig = k;
+  fixLocal(); const l = people(), k = JSON.stringify([kind,num,lch,hum,rules,gear,store.get('cups',{}),store.get('daily',{}),scoreAll(),pick,net.state,net.code,net.room && net.room.warn,l.map(p => [p.name,p.ch,p.self,p.d.ht,p.d.cl])]); if (k === sig) return; sig = k;
   const isNet = kind === 'net', ok = net.state === 'ok', door = isNet && WEB && !net.code; $('setup').classList.toggle('door',door); $('sJoin').hidden = !door; $('sCode').hidden = !(isNet && WEB && net.code); $('codeT').textContent = net.code;
   $('sT').textContent = isNet ? 'Spela med kompisar' : kind === 'local' ? 'Samma mobil' : pick.tab === 'd' ? 'Dagens hål' : 'Turnering';
   $('sInfo').textContent = isNet && WEB ? (door ? 'En av er startar ett nytt spel. De andra skriver in koden.' : net.state === 'none' ? (net.room && net.room.full ? 'Det här spelet är fullt. Starta ett nytt.' : 'Det gick inte att ansluta. Kolla att mobilen har internet och försök igen.') : !ok ? 'Ansluter…' : net.room.warn ? 'En kompis kunde inte nås. Anslut alla mobiler till samma wifi.' : l.length < 2 ? 'Väntar på kompisar. Säg koden eller skicka länken.' : 'Starta när alla syns här.') : isNet ? (ok ? 'Alla öppnar samma länk och trycker på Spela med kompisar. Starta när ni syns här.' : net.state === 'wait' ? 'Ansluter…' : 'Det gick inte att ansluta. Du måste vara inloggad på Claude och inbjuden till spelet. Samma mobil fungerar ändå.') : kind === 'local' ? 'Ni turas om att slå och skickar mobilen mellan er.' : pick.tab === 'd' ? 'Ett nytt hål varje dag, samma för alla.' : 'Nio hål i tre världar mot tre motståndare. De tre bästa får pokal.';
-  $('sPl').hidden = !(isNet && ok) && kind !== 'local'; if (kind === 'local') { $('sPl').innerHTML = lch.slice(0,num).map((k,i) => `<button type="button"><i style="background:${CH[k].col}"></i>${i ? CH[k].name : esc(me.name || CH[k].name)}${i ? ' (byt)' : ''}</button>`).join(''); [...$('sPl').children].forEach((b,i) => b.onclick = () => { if (!i) return; for (let n = 1; n < CH.length; n++) { const k = (lch[i]+n)%CH.length; if (vis('ch',k) && owned('ch',k) && !lch.slice(0,num).includes(k)) { lch[i] = k; break; } } refresh(); }); } else $('sPl').innerHTML = l.map(p => `<div><i style="background:${CH[p.ch].col}"></i>${esc(p.name)}${p.self ? ' (du)' : ''}</div>`).join('');
-  $('setup').classList.toggle('one',kind === 'solo' || door); $('sShare').hidden = !isNet || WEB; $('sNum').hidden = kind !== 'local'; $('sMode').hidden = !isNet || pick.tab !== 'w';
+  $('sPl').hidden = !(isNet && ok) && kind !== 'local'; if (kind === 'local') { $('sPl').innerHTML = lch.slice(0,num).map((k,i) => `<button type="button"><i style="background:${CH[k].col}"></i>${i ? CH[k].name : esc(me.name || CH[k].name)}${i ? ' (byt)' : ''}</button>`).join(''); [...$('sPl').children].forEach((b,i) => b.onclick = () => { if (!i) return; for (let n = 1; n < CH.length; n++) { const k = (lch[i]+n)%CH.length; if (vis('ch',k) && owned('ch',k) && !lch.slice(0,num).includes(k)) { lch[i] = k; break; } } refresh(); }); } else $('sPl').innerHTML = l.map(p => `<div><canvas width="88" height="104"></canvas>${esc(p.name)}${p.self ? ' (du)' : ''}</div>`).join(''), [...$('sPl').querySelectorAll('canvas')].forEach((v,i) => { const p = l[i], x = v.getContext('2d'); Draw.figure(x,38,100,safe('ch',p.ch),1,0,0,1,'#1a1f33',1.45,safe('ht',nn(p.d.ht,0,0,SETS.ht.items.length-1)|0),0,safe('cl',nn(p.d.cl,0,0,SETS.cl.items.length-1)|0)); });
+  $('setup').classList.toggle('one',kind === 'solo' || door); $('sShare').hidden = !isNet || WEB; $('sNum').hidden = kind !== 'local';
   btns('nums', ['2','3','4'], i => num = i+2, num-2);
-  const tabs = [['w','Världar'],['c','Turnering'],['d','Dagens hål']]; $('sTab').hidden = kind === 'solo'; btns('sTabs', tabs.map(q => q[1]), i => pick.tab = tabs[i][0], tabs.findIndex(q => q[0] === pick.tab));
-  { const cups = store.get('cups',{}), ids = pick.tab === 'w' ? [...ORDER,MIX] : pick.tab === 'c' ? CUPS.map((_,i) => CUP0+i) : [DAILY]; if (!ids.includes(pick.course) || !openCourse(pick.course)) pick.course = ids[0]; btns('courses', ids.map(i => nameOf(i)+(cups[i-CUP0] ? ': '+MEDAL[cups[i-CUP0]].toLowerCase() : '')), i => { if (openCourse(ids[i])) pick.course = ids[i]; }, ids.indexOf(pick.course)); [...$('courses').children].forEach((b,i) => { b.disabled = !openCourse(ids[i]); }); $('crs').hidden = pick.tab === 'd';
-    const o = store.get('daily',{}), t = Core.dayNow(), h = Core.daily(t); $('cTxt').textContent = pick.tab === 'd' ? `I dag: ${h.name}, par ${h.par}. ${o.d === t ? `Ditt rekord: ${o.b} slag.` : 'Klara det och få 60 mynt. Under par ger 40 till.'}` : pick.tab === 'c' ? (cupOpen(pick.course-CUP0) ? CUPS[pick.course-CUP0].ws.map(w => COURSES[w].name).join(', ')+'.' : 'Lås upp de tre första världarna i Spela själv för att öppna den första pokalen.') : ids.some(i => !openCourse(i)) ? 'Fler världar öppnas när du samlar stjärnor i Spela själv.' : ''; }
-  btns('modes', MODES.map(m => m[1]), i => pick.mode = MODES[i][0], MODES.findIndex(m => m[0] === pick.mode));
+  const tabs = [['w','Världar'],['c','Turnering'],['d','Dagens hål']], O = pick.o; $('sTab').hidden = kind === 'solo'; btns('sTabs', [...tabs.map(q => q[1]),'Regler'], i => { rules = i === 3; if (!rules && pick.tab !== tabs[i][0]) { pick.tab = tabs[i][0]; if (pick.tab === 'd') pick.course = DAILY; else pick.course = pick.tab === 'c' ? CUP0 : 0; chose(); } sig = ''; }, rules && kind !== 'solo' ? 3 : tabs.findIndex(q => q[0] === pick.tab));
+  const showR = rules && kind !== 'solo' && !door; $('sRules').hidden = !showR; $('cD').hidden = showR; $('sMode').hidden = !isNet || pick.tab === 'c'; $('sLen').hidden = pick.tab !== 'w'; const rule = (id,k,l,v) => btns(id,l,i => { pick.o[k] = v[i]; chose(); },v.indexOf(O[k]));
+  rule('rB','b',['Av','På'],[0,1]); rule('rS','s',['Inga','Några','Massor'],[0,1,2]); rule('rN','n',['3','6','9'],[3,6,9]); $('rBt').textContent = O.b ? 'Bollarna krockar. Knuffa kompisen i vattnet, eller i hål.' : 'Bollarna går rakt igenom varandra.';
+  $('sSum').hidden = kind === 'solo' || door; $('sSum').textContent = [nameOf(pick.course), isNet && pick.tab !== 'c' ? MODES.find(m => m[0] === pick.mode)[1].toLowerCase() : '', pick.tab === 'w' ? O.n+' banor' : '', O.b ? 'bollkrockar' : '', ['inga specialslag','','massor av specialslag'][O.s]].filter(Boolean).join(', '); $('bLook').hidden = !(isNet && ok) && kind !== 'local';
+  { const cups = store.get('cups',{}), ids = pick.tab === 'w' ? [...ORDER,MIX] : pick.tab === 'c' ? CUPS.map((_,i) => CUP0+i) : [DAILY]; if (!ids.includes(pick.course) ) pick.course = ids[0]; btns('courses', ids.map(i => nameOf(i)+(cups[i-CUP0] ? ': '+MEDAL[cups[i-CUP0]].toLowerCase() : '')), i => { pick.course = ids[i]; chose(); }, ids.indexOf(pick.course)); $('crs').hidden = pick.tab === 'd';
+    const o = store.get('daily',{}), t = Core.dayNow(), h = Core.daily(t); $('cTxt').textContent = pick.tab === 'd' ? `I dag: ${h.name}, par ${h.par}. ${o.d === t ? `Ditt rekord: ${o.b} slag.` : 'Klara det och få 60 mynt. Under par ger 40 till.'}` : pick.tab === 'c' ? CUPS[pick.course-CUP0].ws.map(w => COURSES[w].name).join(', ')+'.' : ''; }
+  btns('modes', MODES.map(m => m[1]), i => { pick.mode = MODES[i][0]; chose(); }, MODES.findIndex(m => m[0] === pick.mode));
   $('modeTxt').textContent = MODES.find(m => m[0] === pick.mode)[2];
-  $('bStart').disabled = isNet && !ok || !openCourse(pick.course);
+  $('bStart').disabled = isNet && !ok;
 }
 function begin() { fixLocal();
-  if (pick.tab === 'd') pick.course = DAILY; if (!openCourse(pick.course)) return; const rid = Math.random().toString(36).slice(2,10);
-  const g = { id:pick.course === DAILY ? `d${Core.dayNow()}-${rid}` : rid, course:pick.course, mode:pick.course >= CUP0 ? 'cup' : kind === 'net' ? pick.mode : 'slag', hole:0, ph:'play' };
+  if (pick.tab === 'd') pick.course = DAILY; const rid = Math.random().toString(36).slice(2,10);
+  const g = { id:pick.course === DAILY ? `d${Core.dayNow()}-${rid}` : rid, course:pick.course, mode:pick.course >= CUP0 ? 'cup' : kind === 'net' ? pick.mode : 'slag', hole:0, ph:'play', o:kind === 'solo' ? undefined : { ...pick.o } };
   if (kind === 'net') return pushGame(g);
   P = Array.from({ length:kind === 'local' ? num : 1 }, (_,i) => { const ch = i ? lch[i] : me.ch; return newPlayer('l'+i, i ? '' : me.name, ch); }); Object.assign(P[0],kitOf()); if (kind === 'solo') P[0].inv = bag(); G = g; loadHole();
 }
@@ -318,13 +346,13 @@ function hud() {
   $('pw').innerHTML = [1,2,3,4,5,6].map(i => `<button type="button" aria-pressed="${p.pw === i}" ${!p.inv[i] || !p.ball.rest || p.done ? 'disabled' : ''}>${PWN[i]}<small>${p.inv[i]} st</small></button>`).join('');
   [...$('pw').children].forEach((b,i) => b.onclick = () => { p.pw = p.pw === i+1 ? 0 : i+1; if (p.pw) say(PWH[p.pw]); $('pw').hidden = true; hud(); });
   $('bSab').hidden = !(G.mode === 'kaos' && p.sab >= 0 && !p.done); $('bSab').textContent = p.sab >= 0 ? 'Sabba: '+SAB[p.sab] : '';
-  $('em').hidden = kind !== 'net'; $('bRe').hidden = kind === 'net' || !(G.lv || G.course === DAILY); if (performance.now()-sure > 2500) $('bQuit').textContent = G.lv ? 'Till världarna' : 'Till menyn'; $('bView').setAttribute('aria-pressed',!!overview); $('bPw').classList.toggle('sel',!!p.pw); $('bPw').disabled = !p.ball.rest || p.done; $('pN').textContent = p.inv.slice(1).reduce((a,v) => a+v,0); if (!p.ball.rest || p.done) $('pw').hidden = true;
+  $('em').hidden = kind !== 'net'; $('bRe').hidden = kind === 'net' || !(G.lv || G.course === DAILY); if (performance.now()-sure > 2500) $('bQuit').textContent = G.lv ? 'Till världarna' : 'Till menyn'; $('bView').setAttribute('aria-pressed',!!overview); $('bPw').hidden = !!(G.o && !G.o.s); $('bPw').classList.toggle('sel',!!p.pw); $('bPw').disabled = !p.ball.rest || p.done; $('pN').textContent = p.inv.slice(1).reduce((a,v) => a+v,0); if (!p.ball.rest || p.done) $('pw').hidden = true;
 }
 function shout(p, i) { p.bub = { t:SHOUTS[hum][i], at:performance.now() }; snd(500+i*90,.1,'square',.06,700); }
 
 /* ---------- collection screen ---------- */
 let tab = 'ch', sel = 0; const today = () => { const n = new Date(); return n.getFullYear()+'-'+(n.getMonth()+1)+'-'+n.getDate(); };
-function menuTxt() { $('bShop').textContent = `Samling ${count()} av ${allN()}`; $('mCoin').textContent = coins+' mynt'; $('bSolo').textContent = `Spela själv ★ ${starsAll()}`; $('bDay').classList.toggle('new',store.get('daily',{}).d !== Core.dayNow()); }
+function menuTxt() { $('bShop').textContent = `Samling ${count()} av ${allN()}`; $('mCoin').textContent = coins+' mynt'; $('bSolo').textContent = `Spela själv: ${scoreAll()} p`; $('bDay').classList.toggle('new',store.get('daily',{}).d !== Core.dayNow()); }
 function art(x, k, i, t, big) { // one item drawn in a 96x96 box
   x.save(); if (k === 'ch') Draw.figure(x,44,92,i,1,0,0,t,'#1d2a6b',1.36); if (k === 'cl') { x.translate(24,72); x.scale(2.7,2.7); Gear.club(x,i,0,0,-.8,'#1d2a6b',t); }
   if (k === 'ht') { if (i) { x.translate(46,96); x.scale(1.9,1.9); Draw.figure(x,0,20,me.ch,1,0,0,t,'#1d2a6b',1,i); } else { x.strokeStyle = '#1d2a6b'; x.lineWidth = 5; x.beginPath(); x.arc(48,48,22,0,7); x.moveTo(33,63); x.lineTo(63,33); x.stroke(); } }
@@ -335,6 +363,7 @@ function art(x, k, i, t, big) { // one item drawn in a 96x96 box
 }
 function note(x, X, Y) { x.beginPath(); x.ellipse(X,Y,5,3.6,-.4,0,7); x.fill(); x.lineWidth = 2.4; x.beginPath(); x.moveTo(X+4,Y); x.lineTo(X+4,Y-15); x.quadraticCurveTo(X+11,Y-12,X+10,Y-6); x.stroke(); }
 function shop() {
+  if (from === 'setup' && kind === 'net') hello(); // friends in the lobby see the change at once
   $('shC').textContent = `${coins} mynt`; $('bGift').hidden = store.get('gift','') === today();
   btns('tabs', Object.values(SETS).map(s => s.name), i => { tab = Object.keys(SETS)[i]; sel = gear[tab]; shop(); }, Object.keys(SETS).indexOf(tab));
   const L = SETS[tab].items; if (!vis(tab,sel)) sel = safe(tab,sel); $('grid').innerHTML = L.map((q,i) => !vis(tab,i) ? '' : `<button type="button" id="it${i}" aria-pressed="${safe(tab,gear[tab]) === i}" class="${owned(tab,i) ? '' : 'lock'}${sel === i ? ' sel' : ''}"><canvas width="96" height="96"></canvas><span>${q.name}</span><small>${owned(tab,i) ? (safe(tab,gear[tab]) === i ? 'Vald' : 'Din') : q.price ? q.price+' mynt' : 'Utmaning'}</small></button>`).join('');
@@ -343,7 +372,7 @@ function shop() {
   $('dT').textContent = (q.txt ? q.txt+'. ' : '')+(has ? '' : q.need ? `Utmaning: ${st}${q.need[1] > 1 ? ` (${stats[q.need[0]]||0} av ${q.need[1]})` : ''}.` : ''); $('bBuy').hidden = has || !q.price;
   $('bBuy').textContent = coins >= (q.price||0) ? `Köp för ${q.price}` : `${(q.price||0)-coins} mynt till`; $('bBuy').disabled = coins < (q.price||0);
 }
-$('bShop').onclick = () => { sel = gear[tab]; show('shop'); shop(); }; $('bShut').onclick = () => show('menu');
+$('bShop').onclick = () => { sel = gear[tab]; show('shop'); shop(); }; let from = 'menu'; $('bLook').onclick = () => { from = 'setup'; tab = 'ch'; sel = gear[tab]; show('shop'); shop(); }; $('bShut').onclick = () => { const f = from; from = 'menu'; if (f !== 'setup') return show('menu'); sig = ''; show('setup'); refresh(); };
 $('bBuy').onclick = () => { const q = SETS[tab].items[sel]; if (owned(tab,sel) || !q.price || coins < q.price) return; pay(-q.price); own.push(tab+sel); store.set('own',own); gear[tab] = sel; store.set('gear',gear); SFX.star(); shop(); };
 $('bGift').onclick = () => { if (store.get('gift','') === today()) return; store.set('gift',today()); pay(50); store.set('inv',bag().map((v,i) => i ? v+1 : 0)); SFX.star(); shop(); };
 function preview(t) { const v = $('pv'), x = v.getContext('2d'), k = (t*.5)%1, sw = k < .4 ? -k*4.6 : k < .48 ? -1.84+(k-.4)*46 : Math.max(0,1.85-(k-.48)*5); x.clearRect(0,0,v.width,v.height); { const s = x.createLinearGradient(0,0,0,200); s.addColorStop(0,'#1f78d8'); s.addColorStop(1,'#cdf0ff'); x.fillStyle = s; x.fillRect(0,0,v.width,200); x.fillStyle = '#6b4522'; x.fillRect(0,196,v.width,44); x.fillStyle = '#35c21f'; x.fillRect(0,194,v.width,20); x.fillStyle = '#83ee4a'; x.fillRect(0,194,v.width,6); }
@@ -351,7 +380,7 @@ function preview(t) { const v = $('pv'), x = v.getContext('2d'), k = (t*.5)%1, s
 
 $('nick').value = me.name; $('nick').oninput = e => { me.name = e.target.value.trim(); store.set('name',me.name); };
 let invited = WEB ? Net.clean(new URLSearchParams(location.search).get('k')) : '';
-if (WEB) { $('bNew').onclick = () => enter(Net.make()); const go = () => { const c = Net.clean($('code').value); if (c.length < 4) return say('Skriv koden du har fått, till exempel KORV42'); $('code').blur(); enter(c); }; $('bJoin').onclick = go; $('code').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') go(); };
+if (WEB) { $('bNew').onclick = () => { enter(Net.make()); chose(); }; const go = () => { const c = Net.clean($('code').value); if (c.length < 4) return say('Skriv koden du har fått, till exempel KORV42'); $('code').blur(); enter(c); }; $('bJoin').onclick = go; $('code').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') go(); };
   $('bSend').onclick = async () => { const url = location.origin+location.pathname+'?k='+net.code; try { if (navigator.share) return await navigator.share({ title:'Klottergolf', text:'Spela golf med mig! Koden är '+net.code, url }); await navigator.clipboard.writeText(url); say('Länken är kopierad'); } catch (e) { if (e.name !== 'AbortError') say('Säg koden i stället: '+net.code); } };
   if (invited) { if (me.name) setTimeout(() => $('bNet').click()); else { $('bNet').textContent = 'Gå med i '+invited; setTimeout(() => say('Skriv ditt namn och tryck på Gå med',4000),400); } } }
 $('bNet').onclick = () => { $('bNet').textContent = 'Spela med kompisar'; pick.tab = 'w'; openSetup('net'); }; $('bLoc').onclick = () => { pick.tab = 'w'; openSetup('local'); };
@@ -363,7 +392,15 @@ const shouts = () => { [...$('emL').children].forEach((b,i) => b.textContent = S
 $('bSab').onclick = sabotage; $('bPw').onclick = () => $('pw').hidden = !$('pw').hidden;
 $('bPause').onclick = () => $('pause').hidden = false; $('bCont').onclick = () => $('pause').hidden = true;
 const screenLock = () => { const o = window.screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); };
-if (document.fullscreenEnabled) { $('bFull').hidden = false; $('bFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().then(() => { try { screenLock(); } catch {} })).catch(() => { $('bFull').hidden = true; }); }
+/* full screen: Android can do it itself (asked for at the first tap), iPhone only from the home screen, and browsers inside other apps not at all */
+const UA = navigator.userAgent, IOS = /iPhone|iPod/.test(UA) || (/Macintosh|iPad/.test(UA) && navigator.maxTouchPoints > 1), INAPP = /FBAN|FBAV|FB_IAB|Instagram|Snapchat|Messenger|TikTok|musical_ly|BytedanceWebview|Line\/|; wv\)/i.test(UA), canFull = !!document.fullscreenEnabled, home = navigator.standalone === true || matchMedia('(display-mode: fullscreen)').matches && !document.fullscreenElement || matchMedia('(display-mode: standalone)').matches;
+const goFull = () => document.documentElement.requestFullscreen({ navigationUI:'hide' }).then(() => { try { screenLock(); } catch {} });
+let auto = canFull && !home && WEB && matchMedia('(pointer:coarse)').matches;
+function fullUi() { const on = !!document.fullscreenElement; $('bFull').hidden = home || !(canFull || WEB); $('bFull').textContent = on ? 'Avsluta helskärm' : 'Helskärm'; $('bFs').hidden = home || on || !canFull; }
+function guideFull() { $('gT').innerHTML = (INAPP ? ['Du är inne i en annan app. Tryck på de tre prickarna eller kompassen.','Välj <b>Öppna i webbläsaren</b>.','Tryck på <b>Helskärm</b> igen där.'] : IOS ? ['Tryck på <b>Dela</b>, rutan med en pil uppåt. I nya Safari finns den under de tre prickarna.','Välj <b>Lägg till på hemskärmen</b>.','Starta Klottergolf från hemskärmen. Då försvinner webbläsaren.'] : ['Öppna webbläsarens meny.','Välj <b>Installera app</b> eller <b>Lägg till på startskärmen</b>.','Starta Klottergolf därifrån.']).map(t => `<li>${t}</li>`).join('')+(net.code || invited ? `<li>Skriv koden <b>${esc(net.code || invited)}</b> när du är inne.</li>` : ''); $('guide').hidden = false; }
+$('bFull').onclick = () => { auto = false; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else if (canFull) goFull().catch(guideFull); else guideFull(); }; $('bFs').onclick = () => { auto = false; goFull().catch(guideFull); }; $('gB').onclick = () => { $('guide').hidden = true; };
+addEventListener('click',e => { if (!auto || document.fullscreenElement || (e.target.closest && e.target.closest('#bFull,#bFs,input'))) return; auto = false; goFull().catch(() => {}); }); document.addEventListener('fullscreenchange',() => { fullUi(); size(); }); fullUi();
+if (WEB && !home && !canFull && (IOS || INAPP) && !store.get('guide',0)) { store.set('guide',1); setTimeout(guideFull,300); }
 $('bEm').onclick = () => $('emL').hidden = !$('emL').hidden;
 [...$('emL').children].forEach((b,i) => b.onclick = () => { $('emL').hidden = true; if (G) { shout(P[0],i); send({ e:[i,Date.now()] }); } });
 addEventListener('pointerdown', wake, true); addEventListener('pointerup', wake, true);
@@ -513,20 +550,20 @@ function frame(now) {
   if (screen === 'menu' || !W || !G || !P.length) return drawMenu(calm ? 0 : now/1000);
   slow = Math.max(0,slow-dt); acc += dt*(slow > 0 ? .3 : 1); const p = mine();
   while (acc >= DT) { acc -= DT; clock += DT;
-    P.forEach((q,i) => { if (q.remote || q.done || !q.ball) return; const ev = Core.step(W,q.ball,clock);
+    P.forEach((q,i) => { if (q.remote || q.done || !q.ball) return; if (G.o && G.o.b && !q.ball.rest && P.length > 1) collide(q); const ev = Core.step(W,q.ball,clock);
       if (!q.ball.rest && q.rec && (q.tk = (q.tk|0)+1)%4 === 0) { q.rec.push([q.ball.x,q.ball.y,clock,q.spin||0]); if (q.rec.length > 330) q.rec.shift(); }
       if (q.ball.rest && q.ball.on >= 0 && !q.rot) { q.fx = q.ball.x; q.fy = q.ball.y+Core.R; }
-      if (!q.ball.rest) W.star.forEach((s,j) => { const k = i+':'+j; if (!starTaken[k] && Math.hypot(q.ball.x-s[0],q.ball.y-s[1]) < 26) { starTaken[k] = 1; const w = 1+Math.floor(Math.random()*6); q.inv[w]++; if (kind === 'solo') store.set('inv',q.inv); if (G.mode === 'kaos') q.sab = Math.floor(Math.random()*3); if (first(q)) bump('stars'); SFX.star(); puff(s[0],s[1],18,'#ffd21f'); ring(s[0],s[1],'#ffd21f',80); word('+'+PWN[w],s[0],s[1]-36,'#ffd21f'); } });
+      if (!q.ball.rest) W.star.forEach((s,j) => { const k = i+':'+j; if (!starTaken[k] && Math.hypot(q.ball.x-s[0],q.ball.y-s[1]) < 26) { starTaken[k] = 1; const none = G.o && !G.o.s, w = 1+Math.floor(Math.random()*6); if (none) pay(5); else q.inv[w]++; if (kind === 'solo') store.set('inv',q.inv); if (G.mode === 'kaos') q.sab = Math.floor(Math.random()*3); if (first(q)) bump('stars'); SFX.star(); puff(s[0],s[1],18,'#ffd21f'); ring(s[0],s[1],'#ffd21f',80); word(none ? '+5 mynt' : '+'+PWN[w],s[0],s[1]-36,'#ffd21f'); } });
       if (!q.ball.rest) W.coin.forEach((s,j) => { const k = i+':c'+j; if (Math.abs(q.ball.x-s[0]) < 22 && !starTaken[k] && Math.hypot(q.ball.x-s[0],q.ball.y-s[1]) < 22) { starTaken[k] = 1; pay(1); if (first(q)) bump('coins'); SFX.coin(); ring(s[0],s[1],'#ffc400',30); } });
       if (ev.length) events(q,ev); }); }
   if (overview === 2 && clock > start) { overview = 0; hud(); }
   for (const q of P) { q.swing += dt; if (q.remote && q.x !== undefined) { const f = Math.hypot(q.tx-q.x,q.ty-q.y) > 260 ? 1 : 1-Math.exp(-dt*14); q.x += (q.tx-q.x)*f; q.y += (q.ty-q.y)*f; } }
   parts = parts.filter(q => (q.l -= dt) > 0); for (const q of parts) { q.vy += 500*(q.g ?? 1)*dt; if (q.d) { const f = Math.exp(-dt*q.d); q.vx *= f; q.vy *= f; } if (q.w) q.a += q.w*dt; q.x += q.vx*dt; q.y += q.vy*dt; }
-  if (p && screen !== 'setup') { if (repAt && now > repAt) { repAt = 0; if (screen === 'game' && repOf) { rep = { s:repOf.rec, u:0, p:repOf }; hud(); } } if (screen !== 'game') rep = null; $('hud').classList.toggle('off',!!rep); if (rep) drawReplay(dt); if (!rep) drawGame(dt); checkEnd(); publish(now); if (G && screen === 'game') controls(dt); if (now-hudAt > 250 && screen === 'game') { hudAt = now; hud(); } }
+  if (p && screen !== 'setup') { if (repAt && now > repAt) { repAt = 0; if (screen === 'game' && repOf && repOf.rec && repOf.rec.length > 8 && repOf.f0) { rep = { s:repOf.rec, u:0, p:repOf }; hud(); } } if (screen !== 'game') rep = null; $('hud').classList.toggle('off',!!rep); if (rep) drawReplay(dt); if (!rep) drawGame(dt); checkEnd(); publish(now); if (G && screen === 'game') controls(dt); if (now-hudAt > 250 && screen === 'game') { hudAt = now; hud(); } }
 }
 requestAnimationFrame(frame);
 setInterval(() => { // the longest-connected player moves everyone on if nobody presses
   if (screen === 'board' && kind === 'net' && G && G.ph !== 'end' && performance.now() > autoAt) { const l = people().filter(q => q.d.j === G.id); if (l[0] && l[0].self) next(); } }, 500);
 menuTxt();
-window.__kg = { get s() { return { screen, G, P, W, clock, cur, net, start, rep, repAt }; }, fire, level:playLevel, map:() => show('map') };
+window.__kg = { get s() { return { screen, G, P, W, clock, cur, net, start, rep, repAt }; }, fire, level:playLevel, shove, map:() => show('map') };
 }
