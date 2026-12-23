@@ -135,6 +135,7 @@ function syncRemote() {
     if (nn(q.d.sh) !== p.sh) { if (p.sh !== undefined && q.d.sh) p.swing = 0; p.sh = nn(q.d.sh); }
     p.rr = q.d.r === 1 || q.d.r === true; { const L = Array.isArray(q.d.kn) ? q.d.kn.filter(k => Array.isArray(k) && Number.isSafeInteger(k[1])).slice(0,4) : [], was = p.kn; p.kn = L.reduce((a,k) => Math.max(a,k[1]),was||0);
       if (was !== undefined && G.o && G.o.b) for (const k of L) if (k[1] > was && k[0] === self.peer && k[4] === G.hole && self.ball && !self.done) { if (self.ball.rest) say(H(`${q.name} knuffade din boll!`,`${q.name} körde på dig, den jäveln!`,`${q.name} försökte döda din boll!`),1600); clank(self.ball.x,self.ball.y,300); shove(self,nn(k[2],0,-1200,1200),nn(k[3],0,-1200,1200)); } }
+    { const a = Array.isArray(q.d.tp) ? q.d.tp : null, k = a ? nn(a[2],0,0,1e14) : 0; if (k && k !== p.tk2) { if (p.tk2 !== undefined && a[3] === G.hole && screen === 'game') splat(nn(a[0],0,-200,2e4),nn(a[1],0,-6000,900)); } p.tk2 = k; }
     const e = Array.isArray(q.d.e) ? q.d.e : null; if (e && e[1] !== p.ek) { if (p.ek !== undefined || G.hole) shout(p, nn(e[0],0,0,3)|0); p.ek = e[1]; }
     out.push(p);
   }
@@ -159,8 +160,8 @@ function holesOf(g) { // the mixed course is shuffled from the game id, so every
 const themeOf = h => h.theme ?? COURSES.find(x => x.holes.includes(h)).theme;
 const course = () => ({ name:nameOf(G.course), holes:holesOf(G) }), hole = () => holesOf(G)[G.hole];
 function loadHole() {
-  W = Core.build(hole()); W.th = themeOf(hole()); { const k = window.__happen ?? happens(); W.hap = k; if (k >= 0 && HAPPEN[k][2]) HAPPEN[k][2](W,G.id.charCodeAt(1)+G.hole); } clock = 0; blots = []; wobble = 0; slow = 0; shake = 0; start = Core.isGiant(W.h) ? 3.6 : 2; firstDone = 0; boardAt = 0; aim = keyAim = null; overview = 2; parts = []; starTaken = {}; acc = 0; rep = null; repAt = 0; repOf = null; $('hud').classList.remove('off');
-  P.forEach(p => { if (p.remote) return; p.ball = Core.ball(W); p.shoved = 0; p.sep = {}; if (G.o && G.o.s !== 1) p.inv = G.o.s ? [0,3,3,3,3,3,3] : [0,0,0,0,0,0,0]; { const a = SETS.cl.items[p.cl], b = SETS.bl.items[p.bl]; for (const k of ['mv','mg','me','mr']) p.ball[k] = kind === 'solo' ? (a[k]||1)*(b[k]||1) : 1; /* with friends clubs and balls are only looks: everyone starts equal */ } if (W.hap >= 0 && HAPPEN[W.hap][3]) HAPPEN[W.hap][3](p.ball); p.st = 0; p.done = p.sc[G.hole] != null; p.fx = W.h.tee; p.fy = W.ty; p.dir = W.cx > W.h.tee ? 1 : -1; p.pw = 0; p.rot = 0; p.soap = 0; p.trail = []; if (G.mode === 'kaos' && p.sab < 0) p.sab = Math.floor(Math.random()*3); p.swing = 9; p.joy = 0; p.bub = null; p.rec = []; });
+  W = Core.build(hole()); W.th = themeOf(hole()); { const k = window.__happen ?? happens(); W.hap = k; if (k >= 0 && HAPPEN[k][2]) HAPPEN[k][2](W,G.id.charCodeAt(1)+G.hole); } clock = 0; blots = []; toms = []; wobble = 0; slow = 0; shake = 0; start = Core.isGiant(W.h) ? 3.6 : 2; firstDone = 0; boardAt = 0; aim = keyAim = null; overview = 2; parts = []; starTaken = {}; acc = 0; rep = null; repAt = 0; repOf = null; $('hud').classList.remove('off');
+  loadGhost(); P.forEach(p => { if (p.remote) return; p.path = []; p.ball = Core.ball(W); p.shoved = 0; p.sep = {}; if (G.o && G.o.s !== 1) p.inv = G.o.s ? [0,3,3,3,3,3,3] : [0,0,0,0,0,0,0]; { const a = SETS.cl.items[p.cl], b = SETS.bl.items[p.bl]; for (const k of ['mv','mg','me','mr']) p.ball[k] = kind === 'solo' ? (a[k]||1)*(b[k]||1) : 1; /* with friends clubs and balls are only looks: everyone starts equal */ } if (W.hap >= 0 && HAPPEN[W.hap][3]) HAPPEN[W.hap][3](p.ball); p.st = 0; p.done = p.sc[G.hole] != null; p.fx = W.h.tee; p.fy = W.ty; p.dir = W.cx > W.h.tee ? 1 : -1; p.pw = 0; p.rot = 0; p.soap = 0; p.trail = []; if (G.mode === 'kaos' && p.sab < 0) p.sab = Math.floor(Math.random()*3); p.swing = 9; p.joy = 0; p.bub = null; p.rec = []; });
   cur = 0; camx = W.h.w/2; camy = 300; camz = .1; show('game'); say(isCup() && G.hole%3 === 0 ? `Etapp ${G.hole/3+1} av 3: ${COURSES[CUPS[G.course-CUP0].ws[G.hole/3]].name}` : G.course === DAILY ? 'Dagens hål: '+hole().name : `Hål ${G.hole+1}: ${hole().name}`, 1900); if (W.hap >= 0) { const w = W; setTimeout(() => W === w && screen === 'game' && (say(HAPPEN[w.hap][0]+'! '+HAPPEN[w.hap][1],2400), SFX.fanfare()),1950); } hud();
   if (kind === 'local') setTimeout(() => G && screen === 'game' && P.length > 1 && say(P[cur].name+' börjar'), start*1000+(W.hap >= 0 ? 1300 : 100));
 }
@@ -193,6 +194,13 @@ function events(p, ev) {
 const tally = (p,i,n = 1) => { p.aw = p.aw || [0,0,0,0,0,0]; p.aw[i] += n; };
 function lost(p, t) { if (p.shoved) t = H('Knuffad! Inget extra slag','Knuffad i skiten! Inget extra slag','Mördad av en kompis! Inget extra slag'); else p.st++; p.trail = []; say(t); rested(p); }
 const first = p => p === P[0]; // challenges count for the phone's owner
+/* waiting is no fun: whoever has finished may throw tomatoes at the others. Only for show, they never touch a ball */
+let toms = [], tomN = Date.now(), tomAt = 0;
+function toss(x, y) { const n = performance.now(); if (n-tomAt < 450) return; tomAt = n; x = Math.round(x); y = Math.round(y); send({ tp:[x,y,++tomN,G.hole] }); splat(x,y); }
+function splat(x, y) { toms.push({ x,y,t:-.45,s:Math.random()*6 }); if (toms.length > 24) toms.shift(); snd(500,.4,'sine',.06,180); }
+function drawToms(dt) { for (const q of toms) { const was = q.t; q.t += dt; if (q.t < 0) { const u = 1+q.t/.45, r = 26-u*14; c.save(); c.translate(q.x,q.y-Math.sin(u*Math.PI)*70+(1-u)*160); c.rotate(q.t*14); c.fillStyle = '#ff3d2e'; c.strokeStyle = '#7c1206'; c.lineWidth = 3; c.beginPath(); c.arc(0,0,r,0,7); c.fill(); c.stroke(); c.fillStyle = '#35c21f'; c.fillRect(-4,-r-4,8,7); c.restore(); continue; }
+    if (was < 0) { noise(.16,.25,1400); for (let i = 0; i < 12; i++) add({ x:q.x,y:q.y,vx:(Math.random()-.5)*330,vy:-60-Math.random()*220,l:.5+Math.random()*.4,c:i%4 ? '#ff3d2e' : '#ffd21f',z:4 }); const p = mine(); if (p && !p.done && Math.hypot(p.fx-q.x,p.fy-30-q.y) < 55) { say(H('Tomat!','Tomat i nyllet!','Mördad av en tomat!'),900); shake = 5; buzz(30); } }
+    c.globalAlpha = Math.min(1,(5-q.t)/1.5); c.fillStyle = '#e8321f'; c.beginPath(); for (let i = 0; i <= 26; i++) { const u = i/26*6.283, R = 17*(1+.3*Math.sin(u*5+q.s)+.15*Math.sin(u*8+q.s*2)); c.lineTo(q.x+Math.cos(u)*R,q.y+Math.sin(u)*R+q.t*1.5); } c.fill(); c.fillStyle = '#ffd98a'; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(q.x+Math.cos(i*1.7+q.s)*8,q.y+Math.sin(i*1.7+q.s)*8,1.8,0,7); c.fill(); } c.globalAlpha = 1; } toms = toms.filter(q => q.t < 5); }
 function hitBy(name, k) {
   if (!P[0] || P[0].done) return; say(`${name} ${SABH[k]}`,2200); SFX.sab(); buzz(80); shake = 10;
   if (k === 0) for (let i = 0; i < 7; i++) blots.push({ x:Math.random(), y:.1+Math.random()*.8, r:.1+Math.random()*.13, s:i*13, t:0 });
@@ -212,6 +220,7 @@ function fire(ang, pow) {
   const p = mine(), b = p.ball; if (!canPlay()) return;
   if (clock < wobble) ang += Math.sin(clock*7)*.13;
   if (p.pw) { p.inv[p.pw]--; if (kind === 'solo') store.set('inv',p.inv); } p.st++; p.shots++; p.dir = Math.cos(ang) < 0 ? -1 : 1; p.swing = 0; overview = 0; p.rec = []; p.sep = {}; p.f0 = [p.fx,p.fy,p.rot,p.dir];
+  if (G.lv) { (p.path = p.path || []).push([Math.round(b.x),Math.round(b.y)]); if (ghost) { ghost.n++; ghost.at = clock; } }
   Core.shoot(b, ang, pow, p.pw); if (p.pw > 2) say(PWH[p.pw],1800); SFX.hit(pow); if (p.cl === 7) SFX.chord(); if (p.cl === 13) SFX.honk(); if (p.ch === 16 && hum) SFX.fart(.4); if (p.cl === 9) shards(b.x,b.y,8); if (p.soap) { b.soap = 1; p.soap = 0; } p.trail = []; puff(b.x,b.y+4,6+pow*12,TH[W.th].hatch); if (pow > .85) { ring(b.x,b.y,'#fff',50); shake = 4; } if (p.pw === 5) SFX.boom(); buzz(15); hud();
 }
 /* balls that knock each other (a lobby rule). The phone whose ball moves decides, and tells the other phone how hard its ball was hit */
@@ -232,6 +241,7 @@ function checkEnd() {
     if (clock-firstDone > waitS() && !P[0].done) { finish(P[0],MAXS); say('Tiden är ute'); } }
   const all = fin.length === here.length || (firstDone && clock-firstDone > waitS()+3);
   if (rep || repAt) return;
+  if (kind === 'net' && P[0].done && !all && P[0].tip !== G.hole && clock-firstDone > 2.2) { P[0].tip = G.hole; say('Tryck på en kompis för att kasta tomat',2600); }
   if (all) { if (!boardAt) boardAt = clock+1.8; else if (clock > boardAt) { if (G.lv) levelDone(); else if (G.own) ownDone(); else if (kind !== 'net' && course().holes.length === 1) showBoard(true); else showBoard(false); } } else boardAt = 0;
 }
 const rivals = {}; // computer players fill a cup up to four, the same on every phone
@@ -257,6 +267,7 @@ function reward() { // once per finished round
   if (kind === 'net' && P.length > 1 && (teamsOn() ? teamWin() === teamOf(p) : P.every(q => q === p || (byPts() ? total(q) <= total(p) : total(q) >= total(p))))) { got += 40; bump('wins'); const n = store.get('night',{}); store.set('night',{ c:net.code, w:(n.c === net.code ? n.w|0 : 0)+1 }); send({ w:wins() }); } pay(got); G.got = got; }
 function showBoard(end) { if (end) { G.ph = 'end'; reward(); if (isCup()) SFX.fanfare(); const w = W; for (let i = 0; i < 9; i++) setTimeout(() => w && W === w && firework(camx+(Math.random()-.5)*vw/camz*.8,camy-Math.random()*vh/camz*.4), i*320); } autoAt = performance.now()+15000; show('board'); drawBoard(); }
 function levelDone() { // solo level: hand out stars, open worlds
+  if (P[0].ball.holed) { const a = P[0].path[P[0].path.length-1]; if (a) a.push(Math.round(W.cx),Math.round(W.cy+20)); if (a && a.length < 4) a.push(a[a.length-2],a[a.length-1]); saveGhost(P[0]); }
   const p = P[0], w = G.course, h = G.hole, was = maskOf(w,h), clear = cleared(w), got = p.ball.holed ? 1|(p.st <= hole().par ? 2 : 0)|(W.star.every((_,i) => starTaken['0:'+i]) ? 4 : 0) : 0;
   (lv[w] = lv[w] || Array(9).fill(0))[h] = was|got; { const o = store.get('lv',null); if (o && typeof o === 'object') for (let i = 0; i < MIX; i++) if (Array.isArray(o[i])) lv[i] = Array.from({ length:9 }, (_,k) => (o[i][k]|0)&7|((lv[i]||[])[k]|0)); } store.set('lv',lv);
   /* above: never save fewer stars than are already there */ G.stars = got; G.new = bits(got&~was); if (G.new) pay(G.new*5); if (!clear && cleared(w)) { bump('clr'+w); pay(60); }
@@ -291,13 +302,20 @@ function next() {
   const g = { ...G }; if (g.hole === course().holes.length-1) g.ph = 'end'; else g.hole++;
   if (kind === 'net') pushGame(g); else { G = g; g.ph === 'end' ? showBoard(true) : loadHole(); }
 }
-function quitGame() { G = null; W = null; P = []; net.sent = ''; if (kind === 'net') send({ j:null, hi:null, b:null, st:null, dn:null, sc:null, tm:null, sh:null, r:null, aw:null }); }
+function quitGame() { G = null; W = null; P = []; net.sent = ''; if (kind === 'net') send({ j:null, hi:null, b:null, st:null, dn:null, sc:null, tm:null, sh:null, r:null, aw:null, tp:null }); }
 function toMenu() { quitGame(); if (kind === 'net') send({ in:null, g:null, e:null, n:null, c:null, t0:null, ht:null, cl:null, bl:null, tr:null, k:null, kn:null, lb:null, tg:null, w:null, bb:null }); if (WEB) leave(); kind = 'solo'; net.v = 0; show('menu'); }
 
 function playLevel(w, h) { kind = 'solo'; P = [Object.assign(newPlayer('l0',me.name,me.ch),kitOf(),{ inv:bag() })]; G = { id:Math.random().toString(36).slice(2,10), course:w, mode:'slag', hole:h, ph:'play', lv:1 }; loadHole(); }
 const bag = () => { const a = store.get('inv',null); return Array.isArray(a) && a.length === 7 ? a.map(v => nn(v,0,0,99)|0) : [0,3,3,3,3,3,3]; };
 function again() { if (!G || kind === 'net') return; if (G.own) return playOwn(G.cs[0]); if (G.lv) return playLevel(G.course,G.hole); if (G.course === DAILY) { const k = kind; quitGame(); kind = k; pick.tab = 'd'; begin(); } }
 function toMap() { const w = G ? G.course : null; quitGame(); kind = 'solo'; if (w !== null && w < MIX) mapW = w; show('map'); }
+
+/* the ghost: your best round on a solo hole, played beside you shot by shot. Kept as rounded points, 20 a second */
+let ghosts = store.get('ghost',true), ghost = null; const gKey = () => `g${G.course}-${G.hole}`;
+function loadGhost() { ghost = null; if (!ghosts || !G || !G.lv) return; const o = store.get(gKey(),null); if (o && Array.isArray(o.f) && o.f.length && o.f.every(a => Array.isArray(a) && a.length > 3 && a.every(v => typeof v === 'number'))) ghost = { f:o.f, s:o.s, n:-1, at:0 }; }
+function saveGhost(p) { const o = store.get(gKey(),null), f = p.path; if (!f || f.length !== p.shots || o && o.s < p.st || JSON.stringify(f).length > 14000) return; store.set(gKey(),{ s:p.st, f }); }
+function drawGhost(t) { if (!ghost || ghost.n < 0) return; const a = ghost.f[Math.min(ghost.n,ghost.f.length-1)], n = a.length/2, u = ghost.n >= ghost.f.length ? n : (clock-ghost.at)/.05, last = ghost.n >= ghost.f.length-1; if (last && u >= n-1) return; const k = Math.max(0,Math.min(n-2,Math.floor(u))), v = Math.min(1,u-k), jump = Math.hypot(a[k*2+2]-a[k*2],a[k*2+3]-a[k*2+1]) > 130, x = jump ? a[k*2+2] : a[k*2]+(a[k*2+2]-a[k*2])*v, y = jump ? a[k*2+3] : a[k*2+1]+(a[k*2+3]-a[k*2+1])*v;
+  c.globalAlpha = .5; c.fillStyle = '#fff'; c.strokeStyle = '#1a1f33'; c.lineWidth = 2; c.beginPath(); c.arc(x,y-1,9,Math.PI,0); c.lineTo(x+9,y+8); for (let i = 0; i < 3; i++) c.quadraticCurveTo(x+6-i*6,y+4+Math.sin(t*9+i)*2,x+3-i*6,y+8); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#1a1f33'; c.beginPath(); c.arc(x-3,y-1,1.7,0,7); c.arc(x+3,y-1,1.7,0,7); c.fill(); c.globalAlpha = .8; c.font = `13px ${FONT}`; c.textAlign = 'center'; c.lineWidth = 3; c.strokeText('Rekord',x,y-15); c.fillStyle = '#fff'; c.fillText('Rekord',x,y-15); c.globalAlpha = 1; }
 
 /* ---------- world map ---------- */
 let mapW = store.get('mapw',0);
@@ -312,7 +330,7 @@ function map() {
   { const b = $('w'+mapW), L = $('worlds'); L.scrollLeft = b.offsetLeft-L.offsetLeft-(L.clientWidth-b.clientWidth)/2; }
 }
 function opts() { const seg = (id,l,k,f) => btns(id,l,i => { f(i); opts(); },k); seg('oH',['Snäll','Fräck','Mörk'],hum,i => { hum = i; store.set('hum',i); shouts(); }); $('oHt').textContent = ['Bara snälla skämt. Bajs, prutt och död göms.','Bajs, prutt, dödskallar och Döden själv.','Allt det fräcka och dessutom svart humor i texter, föremål och utrop.'][hum];
-  seg('oM',['Allt ljud','Utan musik','Tyst'],muted ? 2 : music ? 0 : 1,i => { muted = i === 2; music = i === 0; store.set('mute',muted); store.set('music',music); }); seg('oR',['På','Av'],replays ? 0 : 1,i => { replays = !i; store.set('rep',replays); }); }
+  seg('oM',['Allt ljud','Utan musik','Tyst'],muted ? 2 : music ? 0 : 1,i => { muted = i === 2; music = i === 0; store.set('mute',muted); store.set('music',music); }); seg('oR',['På','Av'],replays ? 0 : 1,i => { replays = !i; store.set('rep',replays); }); seg('oGh',['På','Av'],ghosts ? 0 : 1,i => { ghosts = !i; store.set('ghost',ghosts); }); }
 
 /* ---------- the track builder ---------- */
 const PN = { h:'Kulle', d:'Dal', u:'Upp', n:'Ner', s:'Sandgrop', i:'Is', b:'Studsmatta', w:'Damm', v:'Mur', o:'Portal', H:'Kulslag', G:'Hissportar', P:'Pressar', M:'Kvarn', S:'Sågar', F:'Färja', I:'Öar', L:'Hiss', B:'Flipper', C:'Rullband', Y:'Fläktar', D:'Sågkulle', K:'Kanon', X:'Fallet' };
@@ -451,6 +469,7 @@ addEventListener('pointerdown', wake, true); addEventListener('pointerup', wake,
 /* ---------- aiming: pull back anywhere, let go to shoot ---------- */
 const pull = () => { const dx = aim.x0-aim.x, dy = aim.y0-aim.y, L = Math.hypot(dx,dy), max = Math.min(190, vw*.42, vh*.42); return L < 16 ? null : { ang:Math.atan2(dy,dx), pow:Math.min(1,(L-10)/(max-10)) }; };
 cv.addEventListener('pointerdown', e => { if (rep) { rep = null; return; } if (screen !== 'game' || aim) return; const p = mine();
+  if (p && p.done && kind === 'net' && P.length > 1) { const [X,Y] = spot(e); let x = (X-vw/2)/camz+camx, y = (Y-vh/2)/camz+camy; const near = P.filter(q => q.remote && !q.done && q.fx !== undefined).map(q => [Math.hypot(q.fx-x,q.fy-30-y)*camz,q]).sort((a,b) => a[0]-b[0])[0]; if (near && near[0] < 70) { x = near[1].fx+(Math.random()-.5)*16; y = near[1].fy-30+(Math.random()-.5)*16; } return toss(x,y); }
   if (p && !p.ball.rest) { if (Core.action(p.ball)) { SFX.flap(); puff(p.ball.x,p.ball.y,6); } return; }
   if (canPlay()) { overview = 0; keyAim = null; charge = null; const [X,Y] = spot(e); aim = { id:e.pointerId, x0:X, y0:Y, x:X, y:Y }; try { cv.setPointerCapture(e.pointerId); } catch {} hud(); } });
 cv.addEventListener('pointermove', e => { if (aim && e.pointerId === aim.id) { [aim.x,aim.y] = spot(e); } });
@@ -520,7 +539,9 @@ function size() { // always landscape: on a phone held upright (or with rotation
   dpr = Math.min(sharp,devicePixelRatio||1); vw = rot ? innerHeight : innerWidth; vh = rot ? innerWidth : innerHeight; hudTop = parseFloat(getComputedStyle($('hud')).paddingTop)||10; cv.width = vw*dpr; cv.height = vh*dpr; } size(); addEventListener('resize', size);
 function camera(dt) {
   let x, y, z; const p = mine(), base = Math.min(1.25, Math.max(vh/560, vw/980)*.92, vw/430);
-  if (overview || (p.done && P.length > 1 && !boardAt)) { z = Math.min(vw/(W.h.w+40), vh/(830-W.top)); x = W.h.w/2; y = 300+W.top/2; if (vh/z > 830-W.top+90/z) y = Math.max(y,640+100/z-vh/z/2); /* spare room: lift the ground above the buttons */
+  const watch = p.done && kind === 'net' && !overview && !boardAt ? P.find(q => q.remote && !q.done && q.hi === G.hole && q.lh === G.hole && q.x !== undefined) : null; // finished: follow a friend who is still playing
+  if (watch) { z = base*.85; const hw = vw/z/2; x = W.h.w+80 < 2*hw ? W.h.w/2 : Math.min(W.h.w+40-hw,Math.max(hw-40,watch.x)); y = Math.min(watch.y-30, 690-vh/z/2 > 200 ? 690-vh/z/2 : 300); }
+  else if (overview || (p.done && P.length > 1 && !boardAt)) { z = Math.min(vw/(W.h.w+40), vh/(830-W.top)); x = W.h.w/2; y = 300+W.top/2; if (vh/z > 830-W.top+90/z) y = Math.max(y,640+100/z-vh/z/2); /* spare room: lift the ground above the buttons */
     if (overview === 2 && Core.isGiant(W.h) && !calm) { const u = Math.min(1,Math.max(0,(clock-.7)/(start-1.1))), e = u*u*(3-2*u); z = base*.62; const hw = vw/z/2; x = Math.max(hw-40,Math.min(W.h.w+40-hw,W.cx+(W.h.tee-W.cx)*e)); if (W.h.w+80 < 2*hw) x = W.h.w/2; y = Math.min(W.cy+(W.ty-W.cy)*e-90, 690-vh/z/2 > 200 ? 690-vh/z/2 : 300); } /* fly from the flag back to the tee */ }
   else { const b = p.ball, a = aim ? pull() : keyAim && { ang:keyAim.ang, pow:.5 }; z = base*(!b.rest && !calm && Math.hypot(b.x-W.cx,b.y-W.cy) < 150 ? 1.3 : 1); x = b.x+(b.rest ? (a ? Math.cos(a.ang)*a.pow : p.dir*.5)*vw/z*.26 : 0); y = b.y-vh/z*(b.rest ? .1 : 0)+(a ? Math.sin(a.ang)*a.pow*vh/z*.12 : 0);
     const hw = vw/z/2; x = W.h.w+80 < 2*hw ? W.h.w/2 : Math.min(W.h.w+40-hw,Math.max(hw-40,x)); y = Math.min(y, 690-vh/z/2 > 200 ? 690-vh/z/2 : 300); }
@@ -554,7 +575,7 @@ function drawGame(dt) {
     for (let i = 1; i <= n*6; i++) { let ax = wx, ay = W.g*(p.ball.mg||1)*(p.pw === 5 && i*h < .8 ? .08 : 1); for (const q of W.pla) { const dx = q[0]-x, dy = q[1]-y, m = Math.hypot(dx,dy); if (m < q[3]) { const k = q[4]*(1-.55*m/q[3])/m; ax += dx*k; ay += dy*k; } }
       vx += ax*h; vy += ay*h; vx *= 1-W.drag*h; vy *= 1-W.drag*h; x += vx*h; y += vy*h; if (i%6) continue; const k = i/6; c.globalAlpha = 1-k/(n+3); c.fillStyle = p.cl === 10 ? '#5dff7a' : '#fff'; c.beginPath(); c.arc(x,y,Math.max(1.6,4.6-k*2.2/n),0,7); { c.lineWidth = 2.5; c.strokeStyle = 'rgba(10,14,34,.55)'; c.stroke(); } c.fill(); }
     c.globalAlpha = 1; }
-  drawPlayer(p,true,clock);
+  drawGhost(clock); drawPlayer(p,true,clock); drawToms(dt);
   drawParts(); Draw.weather(c,clock,W.th,cam);
   c.setTransform(dpr,0,0,dpr,0,0);
   if (a && aim) { const s = p.ball, x = Math.min(vw-90,Math.max(90,(s.x-camx)*camz+vw/2)), y = Math.min(vh-90,(s.y-camy)*camz+vh/2+26); c.fillStyle = '#fff'; c.strokeStyle = '#1d2a6b'; c.lineWidth = 3; c.beginPath(); c.roundRect(x-60,y,120,16,7); c.fill(); c.fillStyle = a.pow > .8 ? '#ff3d2e' : '#ffd21f'; c.beginPath(); c.roundRect(x-60,y,120*a.pow,16,7); c.fill(); c.beginPath(); c.roundRect(x-60,y,120,16,7); c.stroke(); }
@@ -602,6 +623,7 @@ function frame(now) {
   while (acc >= DT) { acc -= DT; clock += DT;
     P.forEach((q,i) => { if (q.remote || q.done || !q.ball) return; if (G.o && G.o.b && !q.ball.rest && P.length > 1) collide(q); const ev = Core.step(W,q.ball,clock);
       if (!q.ball.rest && q.rec && (q.tk = (q.tk|0)+1)%4 === 0) { q.rec.push([q.ball.x,q.ball.y,clock,q.spin||0]); if (q.rec.length > 330) q.rec.shift(); }
+      if (G.lv && q.path && q.path.length && !q.lost && (q.gk = (q.gk|0)+1)%12 === 0 && !q.ball.rest) q.path[q.path.length-1].push(Math.round(q.ball.x),Math.round(q.ball.y));
       if (q.ball.rest && q.ball.on >= 0 && !q.rot) { q.fx = q.ball.x; q.fy = q.ball.y+(q.ball.r||Core.R); }
       if (!q.ball.rest) W.star.forEach((s,j) => { const k = i+':'+j; if (!starTaken[k] && Math.hypot(q.ball.x-s[0],q.ball.y-s[1]) < 26) { starTaken[k] = 1; const none = G.o && !G.o.s, w = 1+Math.floor(Math.random()*6); if (none) pay(5); else q.inv[w]++; if (kind === 'solo') store.set('inv',q.inv); if (G.mode === 'kaos') q.sab = Math.floor(Math.random()*3); if (first(q)) bump('stars'); SFX.star(); puff(s[0],s[1],18,'#ffd21f'); ring(s[0],s[1],'#ffd21f',80); word(none ? '+5 mynt' : '+'+PWN[w],s[0],s[1]-36,'#ffd21f'); } });
       if (!q.ball.rest) W.coin.forEach((s,j) => { const k = i+':c'+j; if (Math.abs(q.ball.x-s[0]) < 22 && !starTaken[k] && Math.hypot(q.ball.x-s[0],q.ball.y-s[1]) < 22) { starTaken[k] = 1; pay(W.rich ? 3 : 1); if (first(q)) bump('coins'); SFX.coin(); ring(s[0],s[1],'#ffc400',30); } });
@@ -615,5 +637,5 @@ requestAnimationFrame(frame);
 setInterval(() => { // the longest-connected player moves everyone on if nobody presses
   if (screen === 'board' && kind === 'net' && G && G.ph !== 'end' && performance.now() > autoAt) { const l = people().filter(q => q.d.j === G.id); if (l[0] && l[0].self) next(); } }, 500);
 menuTxt();
-window.__kg = { get s() { return { screen, G, P, W, clock, cur, net, start, rep, repAt }; }, fire, level:playLevel, shove, map:() => show('map') };
+window.__kg = { get s() { return { screen, G, P, W, clock, cur, net, start, rep, repAt }; }, fire, level:playLevel, shove, cam:() => ({ x:camx, y:camy, z:camz, w:vw, h:vh }), map:() => show('map') };
 }

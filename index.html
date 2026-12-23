@@ -113,6 +113,7 @@ input{border:2px solid var(--line);border-radius:14px;background:rgba(14,20,52,.
 @container (max-height:480px) and (min-width:600px){#board:not(.two) .card{grid-template-columns:1fr 1fr}#board:not(.two) .card>*{grid-column:1/-1}#board:not(.two) .card>#bNext{grid-column:1}#board:not(.two) .card>.row{grid-column:2}#board:not(.two) .card>.row button{padding-inline:4px;font-size:18px}#board:not(.two) .card>#bNext[hidden]+.row{grid-column:1/-1}}
 #build{padding-block:calc(10px + var(--st)) calc(10px + var(--sb));overflow:hidden}#build .card{width:min(100%,940px);height:100%;grid-template-rows:auto minmax(0,1fr);gap:8px;padding:10px 14px}#bdN{flex:1 1 130px;width:0;height:44px}#bdL{overflow-y:auto;display:grid;gap:8px;align-content:start}#bdL>div{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.07);border-radius:14px;padding:6px 10px}#bdL canvas{height:62px;width:150px;object-fit:cover;object-position:left;border-radius:9px;flex:none}#bdL span{flex:1;line-height:1.2}#bdL b{font:400 20px 'Lilita One',sans-serif;display:block}#bdL small{font-size:14px;opacity:.85}#bdL button{min-height:42px;font-size:16px;padding:2px 11px}
 #bdE{display:grid;grid-template-rows:minmax(0,1fr) auto auto;gap:8px;min-height:0}#bdS{overflow-x:auto;border-radius:12px;background:#0d1433;min-height:0}#bdC{height:100%;display:block}#bdP{display:flex;gap:6px;overflow-x:auto;align-items:center;min-height:42px;padding-bottom:4px}#bdP button{flex:none;min-height:36px;font-size:15px;padding:2px 10px}#bdP small{flex:none;font-size:15px;color:var(--yel)}#bdK{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 8px}#bdK button{flex:0 0 104px;padding:4px;font-size:15px;line-height:1.15;display:grid;justify-items:center;gap:2px}#bdK canvas{width:96px;height:54px;object-fit:cover;object-position:50% 82%;border-radius:9px}
+#opts .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 </style></head><body>
 <canvas id="c" aria-label="Spelplan"></canvas>
 
@@ -168,7 +169,7 @@ input{border:2px solid var(--line);border-radius:14px;background:rgba(14,20,52,.
  <h2>Inställningar</h2>
  <div><label>Humor</label><div class="row" id="oH"></div><p id="oHt"></p></div>
  <div><label>Ljud</label><div class="row" id="oM"></div></div>
- <div><label>Repris på snygga slag</label><div class="row" id="oR"></div></div>
+ <div class="two"><div><label>Repris på snygga slag</label><div class="row" id="oR"></div></div><div><label>Spöke av ditt rekord</label><div class="row" id="oGh"></div></div></div>
  <button class="go" id="oB">Klar</button>
 </div></div>
 
@@ -191,10 +192,10 @@ input{border:2px solid var(--line);border-radius:14px;background:rgba(14,20,52,.
  <button class="go" id="bNext">Nästa hål</button><div class="row"><button id="bAgain" hidden>Försök igen</button><button id="bLeave">Till menyn</button></div>
 </div></div>
 
-<script src="core.js?v=1798067825"></script>
-<script src="gear.js?v=1798067825"></script>
-<script src="draw.js?v=1798067825"></script>
-<script src="qr.js?v=1798067825"></script><script src="peerjs.min.js?v=1798067008"></script>
-<script src="net.js?v=1798067825"></script>
-<script src="game.js?v=1798067825"></script>
+<script src="core.js?v=1798068164"></script>
+<script src="gear.js?v=1798068164"></script>
+<script src="draw.js?v=1798068164"></script>
+<script src="qr.js?v=1798068164"></script><script src="peerjs.min.js?v=1798067008"></script>
+<script src="net.js?v=1798068164"></script>
+<script src="game.js?v=1798068164"></script>
 </body></html>
