@@ -9,7 +9,7 @@ const nameOf = i => i < MIX ? COURSES[i].name : i === MIX ? 'Blandat' : i === DA
 const PWN = ['','Lim','Gummi','Vingar','Broms','Komet','Magnet'], PWH = ['','Bollen fastnar där den landar','Superstuds fem gånger','Tryck i luften för att flaxa, tre gånger','Tryck i luften för att falla rakt ner','Flyger nästan spikrakt','Hålet drar till sig bollen'];
 const SAB = ['Bläckplump','Skakis','Såphal boll'], SABH = ['skvätter bläck på din skärm!','gör dig skakis!','gör din boll såphal!'];
 const SHOUTS = [['Snyggt!','Nej!','Haha!','Skynda!'],['Snyggt!','Skit också!','Haha!','Skynda, jag är kissnödig!'],['Snyggt, tyvärr','Jag dör!','Vila i frid','Skynda, jag åldras']], PTS = [5,3,2,1];
-const MODES = [['slag','Minst slag','Alla spelar samtidigt. Lägst antal slag vinner.'],['race','Kapplöpning','Först i hål får 5 poäng, sedan 3, 2 och 1.'],['kaos','Kaos','Lägst antal slag vinner, men ni kan sabba för varandra. Stjärnor ger fler sabotage.']];
+const MODES = [['slag','Minst slag','Alla spelar samtidigt. Lägst antal slag vinner.'],['race','Kapplöpning','Först i hål får 5 poäng, sedan 3, 2 och 1.'],['kaos','Kaos','Lägst antal slag vinner, men ni kan sabba för varandra. Stjärnor ger fler sabotage.'],['mynt','Myntjakt','Mynt ger 1 poäng, stjärnor 3 och par 5. Du måste i hål för att få dem!']];
 const RULE0 = { b:0, s:1, n:9, h:0, l:0, t:1 }, rulesOf = o => ({ h:o && o.h ? 1 : 0, l:o && o.l ? 1 : 0, t:o && [0,1,2].includes(o.t) ? o.t : 1, b:o && o.b ? 1 : 0, s:o && [0,1,2].includes(o.s) ? o.s : 1, n:o && [3,6,9].includes(o.n) ? o.n : 9 });
 const okMode = m => m === 'cup' || MODES.some(q => q[0] === m), isCup = () => G.mode === 'cup';
 const waitS = () => (W && Core.isGiant(W.h) ? 150 : 60)*(G && G.o ? [.4,1,4][G.o.t] : 1);
@@ -104,7 +104,7 @@ function adopt(g) {
   if (G && G.id === g.id && G.hole === g.hole && G.ph === g.ph) return;
   const fresh = !G || G.id !== g.id, move = fresh || G.hole !== g.hole;
   G = { id:g.id, course:g.course, mode:g.mode, hole:g.hole, ph:g.ph, o:rulesOf(g.o), cs:g.cs };
-  if (fresh) { const old = store.get('run',null); P = [Object.assign(newPlayer('me',me.name,me.ch),kitOf())]; cur = 0; if (old && old.id === G.id) Object.assign(P[0], { sc:old.sc, tm:old.tm, inv:old.inv, aw:old.aw }); }
+  if (fresh) { const old = store.get('run',null); P = [Object.assign(newPlayer('me',me.name,me.ch),kitOf())]; cur = 0; if (old && old.id === G.id) Object.assign(P[0], { sc:old.sc, tm:old.tm, inv:old.inv, aw:old.aw, cn:old.cn || [] }); }
   if (move && g.ph !== 'end') loadHole();
   if (g.ph === 'end') showBoard(true);
   syncRemote();
@@ -130,7 +130,7 @@ function syncRemote() {
     p.ch = q.ch; p.name = q.name; for (const [a,b] of [['hat','ht'],['cl','cl'],['bl','bl'],['tr','tr']]) p[a] = nn(q.d[b],0,0,SETS[b].items.length-1)|0;
     if (p.done === false && q.d.dn && q.d.hi === G.hole && p.hi === G.hole && W) { confetti(W.cx,W.cy-10,40); word(q.name+' klar!',W.cx,W.cy-120,CH[q.ch].col); }
     const kk = Array.isArray(q.d.k) ? q.d.k[1] : 0; if (kk !== p.kk) { if (p.kk !== undefined && kk && G.mode === 'kaos' && q.d.hi === G.hole) hitBy(q.name, nn(q.d.k[0],0,0,2)|0); p.kk = kk; }
-    p.sc = nums(q.d.sc); p.tm = nums(q.d.tm); p.hi = q.d.hi; p.done = !!q.d.dn; p.st = nn(q.d.st,0,0,99); p.aw = Array.isArray(q.d.aw) ? Array.from({ length:6 },(_,i) => nn(q.d.aw[i],0,0,9999)|0) : null; p.tg = q.d.tg === 1 ? 1 : 0;
+    p.sc = nums(q.d.sc); p.tm = nums(q.d.tm); p.cn = nums(q.d.cn); p.hi = q.d.hi; p.done = !!q.d.dn; p.st = nn(q.d.st,0,0,99); p.aw = Array.isArray(q.d.aw) ? Array.from({ length:6 },(_,i) => nn(q.d.aw[i],0,0,9999)|0) : null; p.tg = q.d.tg === 1 ? 1 : 0;
     if (p.hi === G.hole && b.length >= 5) { p.tx = nn(b[0]); p.ty = nn(b[1]); p.fx = nn(b[2]); p.fy = nn(b[3]); p.dir = b[4] < 0 ? -1 : 1; p.rot = nn(b[5],0,-4,4); if (p.x === undefined || p.lh !== G.hole) { p.x = p.tx; p.y = p.ty; p.lh = G.hole; } }
     if (nn(q.d.sh) !== p.sh) { if (p.sh !== undefined && q.d.sh) p.swing = 0; p.sh = nn(q.d.sh); }
     p.rr = q.d.r === 1 || q.d.r === true; { const L = Array.isArray(q.d.kn) ? q.d.kn.filter(k => Array.isArray(k) && Number.isSafeInteger(k[1])).slice(0,4) : [], was = p.kn; p.kn = L.reduce((a,k) => Math.max(a,k[1]),was||0);
@@ -143,12 +143,12 @@ function syncRemote() {
 }
 function publish(now) { // own state, about 12 times a second and only when it changed
   if (kind !== 'net' || !net.room || !G || now-net.at < 80) return;
-  const p = P[0], b = p.ball, r = Math.round, s = { j:G.id, hi:G.hole, b:[r(b.x),r(b.y),r(p.fx),r(p.fy),p.dir,r((p.rot||0)*50)/50], st:p.st, r:b.rest?1:0, dn:p.done?1:0, sc:p.sc, tm:p.tm, sh:p.shots|0, aw:p.aw }, k = JSON.stringify(s);
+  const p = P[0], b = p.ball, r = Math.round, s = { j:G.id, hi:G.hole, b:[r(b.x),r(b.y),r(p.fx),r(p.fy),p.dir,r((p.rot||0)*50)/50], st:p.st, r:b.rest?1:0, dn:p.done?1:0, sc:p.sc, tm:p.tm, sh:p.shots|0, aw:p.aw, cn:G.mode === 'mynt' ? p.cn : undefined }, k = JSON.stringify(s);
   if (k !== net.sent) { net.sent = k; net.at = now; send(s); }
 }
 
 /* ---------- game flow ---------- */
-const newPlayer = (key, name, ch) => ({ key, name:name || CH[ch].name, ch, sc:[], tm:[], inv:[0,1,1,1,1,1,1], hat:0, cl:0, bl:0, tr:0, sab:-1, rot:0, st:0, done:false, dir:1, swing:9, shots:0 });
+const newPlayer = (key, name, ch) => ({ key, name:name || CH[ch].name, ch, sc:[], tm:[], cn:[], inv:[0,1,1,1,1,1,1], hat:0, cl:0, bl:0, tr:0, sab:-1, rot:0, st:0, done:false, dir:1, swing:9, shots:0 });
 const mixes = {}, ownH = {}, okCs = l => Array.isArray(l) && l.length > 0 && l.length < 10 && l.every(q => Array.isArray(q) && Core.okCode(q[0]));
 const ownHole = ([c,n,by]) => { const t = trackName(n)+(by ? ' av '+String(by).slice(0,12) : ''); return ownH[c+t] = ownH[c+t] || { ...Core.custom(c), name:t }; }, trackName = n => String(n || 'Namnlös').replace(/[<>&"]/g,'').slice(0,16);
 function holesOf(g) { // the mixed course is shuffled from the game id, so every phone gets the same holes
@@ -161,14 +161,15 @@ const themeOf = h => h.theme ?? COURSES.find(x => x.holes.includes(h)).theme;
 const course = () => ({ name:nameOf(G.course), holes:holesOf(G) }), hole = () => holesOf(G)[G.hole];
 function loadHole() {
   W = Core.build(hole()); W.th = themeOf(hole()); { const k = window.__happen ?? happens(); W.hap = k; if (k >= 0 && HAPPEN[k][2]) HAPPEN[k][2](W,G.id.charCodeAt(1)+G.hole); } clock = 0; blots = []; toms = []; wobble = 0; slow = 0; shake = 0; start = Core.isGiant(W.h) ? 3.6 : 2; firstDone = 0; boardAt = 0; aim = keyAim = null; overview = 2; parts = []; starTaken = {}; acc = 0; rep = null; repAt = 0; repOf = null; $('hud').classList.remove('off');
-  loadGhost(); P.forEach(p => { if (p.remote) return; p.path = []; p.ball = Core.ball(W); p.shoved = 0; p.sep = {}; if (G.o && G.o.s !== 1) p.inv = G.o.s ? [0,3,3,3,3,3,3] : [0,0,0,0,0,0,0]; { const a = SETS.cl.items[p.cl], b = SETS.bl.items[p.bl]; for (const k of ['mv','mg','me','mr']) p.ball[k] = kind === 'solo' ? (a[k]||1)*(b[k]||1) : 1; /* with friends clubs and balls are only looks: everyone starts equal */ } if (W.hap >= 0 && HAPPEN[W.hap][3]) HAPPEN[W.hap][3](p.ball); p.st = 0; p.done = p.sc[G.hole] != null; p.fx = W.h.tee; p.fy = W.ty; p.dir = W.cx > W.h.tee ? 1 : -1; p.pw = 0; p.rot = 0; p.soap = 0; p.trail = []; if (G.mode === 'kaos' && p.sab < 0) p.sab = Math.floor(Math.random()*3); p.swing = 9; p.joy = 0; p.bub = null; p.rec = []; });
+  loadGhost(); P.forEach(p => { if (p.remote) return; p.path = []; p.ball = Core.ball(W); p.shoved = 0; p.sep = {}; if (G.o && G.o.s !== 1) p.inv = G.o.s ? [0,3,3,3,3,3,3] : [0,0,0,0,0,0,0]; { const a = SETS.cl.items[p.cl], b = SETS.bl.items[p.bl]; for (const k of ['mv','mg','me','mr']) p.ball[k] = kind === 'solo' ? (a[k]||1)*(b[k]||1) : 1; /* with friends clubs and balls are only looks: everyone starts equal */ } if (W.hap >= 0 && HAPPEN[W.hap][3]) HAPPEN[W.hap][3](p.ball); p.st = 0; p.done = p.sc[G.hole] != null; p.fx = W.h.tee; p.fy = W.ty; p.dir = W.cx > W.h.tee ? 1 : -1; p.pw = 0; p.rot = 0; p.soap = 0; p.trail = []; if (G.mode === 'kaos' && p.sab < 0) p.sab = Math.floor(Math.random()*3); if (G.mode === 'mynt' && !p.done) p.cn[G.hole] = 0; p.swing = 9; p.joy = 0; p.bub = null; p.rec = []; });
   cur = 0; camx = W.h.w/2; camy = 300; camz = .1; show('game'); say(isCup() && G.hole%3 === 0 ? `Etapp ${G.hole/3+1} av 3: ${COURSES[CUPS[G.course-CUP0].ws[G.hole/3]].name}` : G.course === DAILY ? 'Dagens hål: '+hole().name : `Hål ${G.hole+1}: ${hole().name}`, 1900); if (W.hap >= 0) { const w = W; setTimeout(() => W === w && screen === 'game' && (say(HAPPEN[w.hap][0]+'! '+HAPPEN[w.hap][1],2400), SFX.fanfare()),1950); } hud();
   if (kind === 'local') setTimeout(() => G && screen === 'game' && P.length > 1 && say(P[cur].name+' börjar'), start*1000+(W.hap >= 0 ? 1300 : 100));
 }
 function finish(p, strokes) {
   if (p.done) return; p.done = true; p.st = strokes; p.sc[G.hole] = strokes; p.tm[G.hole] = p.ball.holed ? Math.max(0,Math.round((clock-start)*10)/10) : null;
+  if (G.mode === 'mynt') p.cn[G.hole] = p.ball.holed ? (p.cn[G.hole]|0)+(strokes <= hole().par ? 5 : 0) : 0;
   if (!G.lv) for (let i = 0; i < G.hole; i++) { p.sc[i] ??= MAXS; p.tm[i] ??= null; }
-  if (kind === 'net') store.set('run', { id:G.id, sc:p.sc, tm:p.tm, inv:p.inv, aw:p.aw });
+  if (kind === 'net') store.set('run', { id:G.id, sc:p.sc, tm:p.tm, inv:p.inv, aw:p.aw, cn:p.cn });
 }
 const NAMES = { '-3':'Albatross!', '-2':'Eagle!', '-1':'Birdie!', 0:'Par', 1:'Bogey', 2:'Dubbelbogey' };
 function events(p, ev) {
@@ -248,9 +249,9 @@ const rivals = {}; // computer players fill a cup up to four, the same on every 
 function field() { if (!isCup()) return P; const n = Math.max(0,4-P.length); if (!n) return P; const id = G.id+G.course; if (!rivals[id]) rivals[id] = [['Bogey-Berit',2,.02],['Slajs-Sven',10,.1],['Sand-Sture',4,.18]].map(([name,ch,s],k) => { let q = 11+k*97; for (const e of id) q = (Math.imul(q,31)+e.charCodeAt(0))>>>0; const lift = (G.course-CUP0)*.03; return { key:'bot'+k, bot:1, name, ch, tm:[], cl:k*3, hat:[0,8,1][k], sc:holesOf(G).map(h => { q = (Math.imul(q^(q>>>13),1664525)+1013904223)>>>0; const u = q/4294967296; return Math.max(1,h.par+(u < .1+s+lift ? -1 : u < .52+s+lift ? 0 : u < .85 ? 1 : 2)); }) }; }); return [...P,...rivals[id].slice(0,n)]; }
 function points(p, i) { // cup: rank by strokes on hole i. Race: by time
   if (isCup()) { const s = q => q.sc[i] ?? MAXS; return PTS[field().filter(q => s(q) < s(p)).length] || 0; }
-  const t = p.tm[i]; if (t == null) return 0; return PTS[P.filter(q => q.tm[i] != null && (q.tm[i] < t || (q.tm[i] === t && q.ch < p.ch))).length] || 0;
+  if (G.mode === 'mynt') return (p.cn||[])[i]|0; const t = p.tm[i]; if (t == null) return 0; return PTS[P.filter(q => q.tm[i] != null && (q.tm[i] < t || (q.tm[i] === t && q.ch < p.ch))).length] || 0;
 }
-const byPts = () => G.mode === 'race' || isCup();
+const byPts = () => G.mode === 'race' || G.mode === 'mynt' || isCup();
 const total = p => { let s = 0; for (let i = 0; i <= G.hole; i++) s += byPts() ? points(p,i) : (p.sc[i] ?? MAXS); return s; };
 const LAG = [['Röd','#ff5a4a'],['Blå','#4aa3ff']], teamsOn = () => !!(G && G.o && G.o.l && !isCup() && kind !== 'solo' && P.length > 1), teamOf = p => kind === 'net' ? p.tg|0 : P.indexOf(p)%2;
 const teamTot = t => { const l = P.filter(p => teamOf(p) === t); return l.length ? l.reduce((a,p) => a+total(p),0)/l.length : null; }, teamWin = () => { const a = teamTot(0), b = teamTot(1); return a === null || b === null || a === b ? -1 : (a < b) === !byPts() ? 0 : 1; }, dec = v => String(Math.round(v*10)/10).replace('.',',');
@@ -302,7 +303,7 @@ function next() {
   const g = { ...G }; if (g.hole === course().holes.length-1) g.ph = 'end'; else g.hole++;
   if (kind === 'net') pushGame(g); else { G = g; g.ph === 'end' ? showBoard(true) : loadHole(); }
 }
-function quitGame() { G = null; W = null; P = []; net.sent = ''; if (kind === 'net') send({ j:null, hi:null, b:null, st:null, dn:null, sc:null, tm:null, sh:null, r:null, aw:null, tp:null }); }
+function quitGame() { G = null; W = null; P = []; net.sent = ''; if (kind === 'net') send({ j:null, hi:null, b:null, st:null, dn:null, sc:null, tm:null, sh:null, r:null, aw:null, tp:null, cn:null }); }
 function toMenu() { quitGame(); if (kind === 'net') send({ in:null, g:null, e:null, n:null, c:null, t0:null, ht:null, cl:null, bl:null, tr:null, k:null, kn:null, lb:null, tg:null, w:null, bb:null }); if (WEB) leave(); kind = 'solo'; net.v = 0; show('menu'); }
 
 function playLevel(w, h) { kind = 'solo'; P = [Object.assign(newPlayer('l0',me.name,me.ch),kitOf(),{ inv:bag() })]; G = { id:Math.random().toString(36).slice(2,10), course:w, mode:'slag', hole:h, ph:'play', lv:1 }; loadHole(); }
@@ -399,9 +400,9 @@ function begin() { fixLocal();
 let hsig = '';
 function hud() {
   if (!G || !P.length) return; const p = mine(), left = firstDone && !p.done && kind === 'net' ? Math.max(0,Math.ceil(waitS()-(clock-firstDone))) : 0;
-  const k = JSON.stringify([G.hole,cur,left,p.pw,p.inv,p.ball.rest,muted,music,p.sab,coins,!!overview,P.map(q => [q.name,q.ch,q.st,q.done])]); if (k === hsig) return; hsig = k;
+  const k = JSON.stringify([G.hole,cur,left,p.pw,p.inv,p.ball.rest,muted,music,p.sab,coins,!!overview,P.map(q => [q.name,q.ch,q.st,q.done,(q.cn||[])[G.hole]])]); if (k === hsig) return; hsig = k;
   $('hN').textContent = G.hole+1; $('hP').textContent = `Par ${hole().par}`; $('hS').textContent = `Slag ${p.st}`; $('hT').textContent = left ? `${left} s kvar` : W.hap >= 0 ? HAPPEN[W.hap][0] : ''; $('hC').textContent = coins;
-  $('list').hidden = P.length < 2; $('list').innerHTML = P.map((q,i) => `<span><i style="background:${CH[q.ch].col}"></i>${esc(q.name)} ${q.done ? 'klar, '+esc(q.st) : esc(q.st)}${kind === 'local' && i === cur ? ' slår' : ''}</span>`).join('');
+  $('list').hidden = P.length < 2; $('list').innerHTML = P.map((q,i) => `<span><i style="background:${CH[q.ch].col}"></i>${esc(q.name)} ${G.mode === 'mynt' ? ((q.cn||[])[G.hole]|0)+' p'+(q.done ? ', klar' : '') : q.done ? 'klar, '+esc(q.st) : esc(q.st)}${kind === 'local' && i === cur ? ' slår' : ''}</span>`).join('');
   $('pw').innerHTML = [1,2,3,4,5,6].map(i => `<button type="button" aria-pressed="${p.pw === i}" ${!p.inv[i] || !p.ball.rest || p.done ? 'disabled' : ''}>${PWN[i]}<small>${p.inv[i]} st</small></button>`).join('');
   [...$('pw').children].forEach((b,i) => b.onclick = () => { p.pw = p.pw === i+1 ? 0 : i+1; if (p.pw) say(PWH[p.pw]); $('pw').hidden = true; hud(); });
   $('bSab').hidden = !(G.mode === 'kaos' && p.sab >= 0 && !p.done); $('bSab').textContent = p.sab >= 0 ? 'Sabba: '+SAB[p.sab] : '';
@@ -625,8 +626,8 @@ function frame(now) {
       if (!q.ball.rest && q.rec && (q.tk = (q.tk|0)+1)%4 === 0) { q.rec.push([q.ball.x,q.ball.y,clock,q.spin||0]); if (q.rec.length > 330) q.rec.shift(); }
       if (G.lv && q.path && q.path.length && !q.lost && (q.gk = (q.gk|0)+1)%12 === 0 && !q.ball.rest) q.path[q.path.length-1].push(Math.round(q.ball.x),Math.round(q.ball.y));
       if (q.ball.rest && q.ball.on >= 0 && !q.rot) { q.fx = q.ball.x; q.fy = q.ball.y+(q.ball.r||Core.R); }
-      if (!q.ball.rest) W.star.forEach((s,j) => { const k = i+':'+j; if (!starTaken[k] && Math.hypot(q.ball.x-s[0],q.ball.y-s[1]) < 26) { starTaken[k] = 1; const none = G.o && !G.o.s, w = 1+Math.floor(Math.random()*6); if (none) pay(5); else q.inv[w]++; if (kind === 'solo') store.set('inv',q.inv); if (G.mode === 'kaos') q.sab = Math.floor(Math.random()*3); if (first(q)) bump('stars'); SFX.star(); puff(s[0],s[1],18,'#ffd21f'); ring(s[0],s[1],'#ffd21f',80); word(none ? '+5 mynt' : '+'+PWN[w],s[0],s[1]-36,'#ffd21f'); } });
-      if (!q.ball.rest) W.coin.forEach((s,j) => { const k = i+':c'+j; if (Math.abs(q.ball.x-s[0]) < 22 && !starTaken[k] && Math.hypot(q.ball.x-s[0],q.ball.y-s[1]) < 22) { starTaken[k] = 1; pay(W.rich ? 3 : 1); if (first(q)) bump('coins'); SFX.coin(); ring(s[0],s[1],'#ffc400',30); } });
+      if (!q.ball.rest) W.star.forEach((s,j) => { const k = i+':'+j; if (!starTaken[k] && Math.hypot(q.ball.x-s[0],q.ball.y-s[1]) < 26) { starTaken[k] = 1; const none = G.o && !G.o.s, w = 1+Math.floor(Math.random()*6); if (none) pay(5); else q.inv[w]++; if (G.mode === 'mynt') q.cn[G.hole] = (q.cn[G.hole]|0)+3; if (kind === 'solo') store.set('inv',q.inv); if (G.mode === 'kaos') q.sab = Math.floor(Math.random()*3); if (first(q)) bump('stars'); SFX.star(); puff(s[0],s[1],18,'#ffd21f'); ring(s[0],s[1],'#ffd21f',80); word(none ? '+5 mynt' : '+'+PWN[w],s[0],s[1]-36,'#ffd21f'); } });
+      if (!q.ball.rest) W.coin.forEach((s,j) => { const k = i+':c'+j; if (Math.abs(q.ball.x-s[0]) < 22 && !starTaken[k] && Math.hypot(q.ball.x-s[0],q.ball.y-s[1]) < 22) { starTaken[k] = 1; pay(W.rich ? 3 : 1); if (G.mode === 'mynt') q.cn[G.hole] = (q.cn[G.hole]|0)+(W.rich ? 3 : 1); if (first(q)) bump('coins'); SFX.coin(); ring(s[0],s[1],'#ffc400',30); } });
       if (ev.length) events(q,ev); }); }
   if (overview === 2 && clock > start) { overview = 0; hud(); }
   for (const q of P) { q.swing += dt; if (q.remote && q.x !== undefined) { const f = Math.hypot(q.tx-q.x,q.ty-q.y) > 260 ? 1 : 1-Math.exp(-dt*14); q.x += (q.tx-q.x)*f; q.y += (q.ty-q.y)*f; } }
