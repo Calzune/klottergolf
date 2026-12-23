@@ -1,0 +1,1 @@
+const C=require('../core.js');C.COURSES.slice(0,12).forEach((c,i)=>{console.log(i,c.name);c.holes.forEach((h,k)=>{const n={};for(const q in h)if(Array.isArray(h[q])&&q!=='g')n[q]=h[q].length;console.log('  ',k+1,h.name,'w',h.w,'top',h.top,'par',h.par,JSON.stringify(n))})})

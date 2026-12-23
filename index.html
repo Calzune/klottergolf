@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="sv"><head><meta charset="utf-8">
+<title>Klottergolf</title>
+<meta name="description" content="Tokigt golfspel för en till fyra kompisar, direkt i mobilen. Inget konto behövs.">
+<meta property="og:title" content="Klottergolf"><meta property="og:description" content="Spela golf mot mig! Öppna länken i mobilen, inget konto behövs."><meta property="og:type" content="website"><meta property="og:image" content="https://calzune.github.io/klottergolf/icon-512.png">
+<meta name="theme-color" content="#1a2050"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Klottergolf"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="claude:search" content="Klottergolf is a side-view golf party game in Swedish for one to four players, in bright flat 2D. Each player picks a stick figure, aims with arrows and a power meter or by dragging and plays over 108 holes in twelve worlds that open as you collect stars, including giant ones, from caves, a castle and candy land to space and a haunted graveyard, a cup against computer rivals, a new daily hole, slow-motion replays, and collects coins to unlock figures, clubs, balls, trails and hats. Friends play live at the same time on their own phones, or take turns on one phone. A multiplayer mini golf arcade game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<style>
+:root{color-scheme:light;--ink:#1d2a6b;--paper:#fff;--red:#ff3d2e;--yel:#ffd21f;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{font-weight:700;height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#1f3bb3;color:var(--ink);font:18px/1.35 Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+h1,h2,button,.num{font-family:'Lilita One',Impact,sans-serif}
+h1{font-weight:400;font-size:clamp(50px,13cqmin,84px);line-height:.95;margin:0}
+h2{font-weight:400;font-size:36px;line-height:1.05;margin:0}
+p{margin:0}
+button{font-size:21px;min-height:48px;padding:6px 18px;border:3px solid var(--ink);border-radius:12px 9px 14px 8px;background:var(--paper);color:var(--ink);cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(2px)}button:disabled{opacity:.4}
+button.go{background:var(--red);color:#fff}
+button[aria-pressed=true]{background:var(--yel)}
+:focus-visible{outline:4px solid var(--yel);outline-offset:2px}
+input{font:20px Nunito,system-ui,sans-serif;height:48px;width:100%;padding:0 14px;border:3px solid var(--ink);border-radius:9px 13px 8px 12px;background:#fff;color:var(--ink);user-select:text;-webkit-user-select:text}
+.screen{position:fixed;inset:0;overflow:auto;padding:calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl));display:flex;flex-direction:column}
+.card{background:var(--paper);border:3px solid var(--ink);border-radius:18px 13px 20px 12px;padding:18px;width:min(100%,520px);margin:auto;display:grid;gap:14px}
+#menu{justify-content:flex-start;align-items:center;gap:12px;text-align:center;pointer-events:none}
+#menu>*{pointer-events:auto}#menu .col{width:min(100%,430px);display:grid;gap:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>button{flex:1 1 0}
+.purse{font:400 21px 'Lilita One',Impact,sans-serif;background:var(--yel);border:3px solid var(--ink);border-radius:20px;padding:5px 14px;align-self:center;white-space:nowrap}
+#shop{padding-block:calc(10px + var(--st)) calc(10px + var(--sb));overflow:hidden}#shop .card{width:min(100%,900px);height:100%;grid-template-rows:auto auto auto minmax(0,1fr);gap:10px;padding:14px}
+.sh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sh h2{margin-right:auto}.sh button{min-height:44px;font-size:18px;padding:2px 12px}
+#tabs{gap:6px}#tabs button{flex:1 1 60px;font-size:17px;padding:2px 4px;min-height:44px}
+.try{display:flex;gap:12px;align-items:center}.try canvas{width:150px;height:120px;border:3px solid var(--ink);border-radius:12px;background:#eaf0ff;flex:none}.try b{font:400 26px/1.1 'Lilita One',Impact,sans-serif}.try p{font-size:17px;line-height:1.25}.try .go{margin-top:6px;min-height:44px;font-size:19px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;overflow-y:auto;align-content:start;grid-auto-rows:124px;overscroll-behavior:contain;padding:4px}#grid button{height:100%;padding:4px 2px;font-size:16px;line-height:1.1;display:grid;justify-items:center;align-content:start}#grid canvas{width:64px;height:64px}#grid small{font:15px Nunito,system-ui,sans-serif}#grid .lock{background:#e6eaf5}#grid .lock canvas{opacity:.55}#grid .sel{outline:4px solid var(--red);outline-offset:-1px}
+.pl button{display:flex;gap:8px;align-items:center;font-size:18px;min-height:44px}
+label{font-size:16px;text-align:left;display:block}
+.pl{display:grid;gap:6px}.pl div,.sc div{display:flex;align-items:center;gap:10px}
+.pl i,.sc i{width:18px;height:18px;border-radius:50%;border:2px solid var(--ink);flex:none}
+.sc div{padding:6px 0;border-bottom:2px solid #c9d2f5}.sc b{flex:1;font-weight:400;font-size:21px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sc .num{font-size:24px;font-weight:900}.sc small{font-size:16px}
+#hud{position:fixed;inset:0;pointer-events:none;padding:calc(10px + var(--st)) calc(10px + var(--sr)) calc(10px + var(--sb)) calc(10px + var(--sl))}
+#hud button{pointer-events:auto}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.tag{background:var(--paper);border:3px solid var(--ink);border-radius:11px 8px 12px 9px;padding:4px 12px;line-height:1.2}
+.tag strong{font:400 22px 'Lilita One',Impact,sans-serif;display:block}
+.top .row{flex-wrap:nowrap;gap:6px}.top button{padding:0 10px;font-size:17px;min-height:46px}
+#list{margin-top:6px;display:inline-grid;font-size:16px;padding:4px 10px}#list span{display:flex;gap:6px;align-items:center}#list i{width:12px;height:12px;border-radius:50%;border:2px solid var(--ink)}
+.row#courses>button,.row#modes>button{flex:1 1 30%;padding:4px 6px;font-size:18px}.hats>button{min-height:44px;padding:4px 8px;font-size:18px}
+#hud #bSab{background:#7a3ff2;color:#fff;font-size:17px;padding:0 12px}
+.bot{position:absolute;left:calc(10px + var(--sl));right:calc(10px + var(--sr));bottom:calc(10px + var(--sb));display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+#pw{display:flex;gap:6px}#pw button{padding:2px 8px;font-size:16px;line-height:1.05;min-width:56px}#pw small{display:block;font:15px Nunito,system-ui,sans-serif}
+#em{display:grid;gap:6px;justify-items:end}#em div{display:grid;gap:6px}#em button{font-size:17px;min-height:46px;padding:0 12px}
+#msg{position:absolute;left:50%;top:27%;transform:translateX(-50%);text-align:center;font:400 32px/1.1 'Lilita One',Impact,sans-serif;background:var(--yel);border:3px solid var(--ink);border-radius:14px 10px 16px 9px;padding:8px 20px;max-width:88%;opacity:0;transition:opacity .2s}#msg.on{opacity:1}
+@container (max-width:560px){#tabs button{font-size:15px;padding:2px 0}.bot{flex-wrap:wrap-reverse}#pw{width:100%}#pw button{flex:1;min-width:0;padding:2px 1px;font-size:15px}#pw small{font-size:13px}#em{margin-left:auto}.tag strong{font-size:19px}.top button{font-size:15px;padding:0 7px}}
+@container (max-height:480px){#menu{align-items:flex-start;text-align:left}#menu .col{width:min(58%,460px)}h1{font-size:34px}#menu{gap:6px;padding-top:calc(8px + var(--st))}#menu .col{gap:7px}#menu label{display:none}#menu input,#menu button{height:42px;min-height:42px;padding-block:2px;font-size:18px}.card{padding:12px 16px;gap:8px}#shop{padding-block:6px}#shop .card{grid-template:auto auto minmax(0,1fr)/230px minmax(0,1fr);padding:8px 12px;gap:6px 12px}#shop .sh,#shop #tabs{grid-column:1/-1}#shop h2{font-size:26px}.try{flex-direction:column;align-items:flex-start;gap:4px;overflow:auto}.sh button,#tabs button{min-height:40px;height:40px}#setup .card{width:min(100%,780px);grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}#setup h2{font-size:28px}#sT,#sInfo{grid-column:1/-1}#setup .go,#bBack{align-self:end}#setup p{font-size:16px}#setup .row{gap:6px}#setup button{min-height:40px;height:40px}#setup .row>button{font-size:17px;padding:2px 4px}#setup .card{gap:5px 12px;padding-block:8px}#setup{padding-block:6px}#setup label{font-size:15px;line-height:1.15}.pl{gap:0 14px;grid-template-columns:1fr 1fr}.sc div{padding:2px 0}#oP{display:none}}
+body{container-type:size}
+html.rot body{position:fixed;left:0;top:0;width:var(--H);height:var(--W);transform-origin:0 0;transform:translateX(var(--W)) rotate(90deg)}
+html.rot{overflow:hidden;--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-left,0px)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* game look: glossy menu buttons, see-through play buttons */
+:root{color-scheme:dark;--ink:#f4f7ff;--paper:#1c2550;--line:rgba(255,255,255,.2);--yel:#ffc928;--red:#e0301e}
+body{font:600 17px/1.35 Nunito,system-ui,sans-serif;font-weight:700}h1{color:#fff;letter-spacing:.01em;text-shadow:0 3px 0 #17205a,0 6px 16px rgba(5,10,40,.55)}
+button,#hud button,.sh button{border:0;border-radius:14px;background:linear-gradient(#4a63d8,#3247ae);color:#fff;box-shadow:inset 0 2px 0 rgba(255,255,255,.28),0 4px 0 #1b2768,0 7px 14px rgba(4,8,34,.35)}button:active{transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,255,255,.2),0 1px 0 #1b2768}
+button.go,#hud button.go{background:linear-gradient(#e8432f,#c4220f);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 4px 0 #7c1206,0 7px 14px rgba(4,8,34,.35)}
+button[aria-pressed=true],#hud button[aria-pressed=true]{background:linear-gradient(#ffdb5c,#ffb914);color:#33230a;box-shadow:inset 0 2px 0 rgba(255,255,255,.6),0 4px 0 #a86a00,0 7px 14px rgba(4,8,34,.35)}
+#hud #bSab{background:linear-gradient(#8f5cff,#6a30d8)}
+.card{border:1px solid var(--line);border-radius:22px;background:rgba(20,27,66,.93);box-shadow:0 18px 50px rgba(3,6,28,.5)}.tag{border:1px solid var(--line);border-radius:14px;background:rgba(18,25,62,.82)}
+input{border:2px solid var(--line);border-radius:14px;background:rgba(14,20,52,.86);color:#fff;font:700 18px Nunito,system-ui,sans-serif}input::placeholder{color:#b9c4ee}#menu label{color:#fff;text-shadow:0 1px 4px #0a1238}
+.purse,#msg{border:0;color:#33230a;background:linear-gradient(#ffdb5c,#ffb914);box-shadow:inset 0 2px 0 rgba(255,255,255,.6),0 5px 16px rgba(4,8,34,.35)}#msg{border-radius:18px}
+.sc div{border-bottom:1px solid var(--line)}.pl i,.sc i,#list i{border-color:#fff}.try canvas{border:0;border-radius:16px}
+#grid button{background:linear-gradient(#36458f,#263272);font-weight:400}#grid button[aria-pressed=true]{background:linear-gradient(#ffdb5c,#ffb914)}#grid small,#pw small{font-family:Nunito,system-ui,sans-serif;font-weight:800}#grid small{font-size:13px}#grid .lock{background:#1a234f}#grid .lock canvas{opacity:.75}#grid .sel{outline:3px solid #fff}
+.hole{display:flex;gap:14px;color:#fff;font-family:'Lilita One',Impact,sans-serif;text-shadow:0 2px 0 #10183a,0 0 6px rgba(8,12,40,.75);text-transform:uppercase}.hole small{display:block;font-size:17px;line-height:1}.hole b{display:block;font:400 48px/.95 'Lilita One',Impact,sans-serif;text-align:center}.ps{display:grid;align-content:start;font-size:19px;line-height:1.15}#hT{color:#ffd95c}
+#list{color:#fff;background:rgba(10,14,36,.45);border-radius:12px;font-weight:800;margin-top:4px}#list:not([hidden]){display:inline-grid}
+.cash{display:flex;align-items:center;gap:6px;color:#fff;font:400 20px 'Lilita One',Impact,sans-serif;text-shadow:0 2px 0 #10183a;margin-right:4px}.cash i{width:18px;height:18px;border-radius:50%;background:#ffc400;border:3px solid #a86a00}
+#hud .pill,#hud .rnd,#hud #bGo{background:rgba(12,16,34,.5);border:4px solid rgba(255,255,255,.82);box-shadow:none;color:#fff;touch-action:none;padding:0}
+#hud .pill:active,#hud .rnd:active{background:rgba(255,255,255,.35)}#hud svg{width:58%;height:58%;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#hud .rnd{width:48px;height:48px;min-height:48px;border-radius:50%;display:grid;place-items:center;border-width:3px;touch-action:manipulation}#hud .rnd[aria-pressed=true],#hud .rnd.sel{background:#ffb914;color:#33230a}
+#hud .pill{width:clamp(74px,14cqw,118px);height:62px;border-radius:32px;display:grid;place-items:center}#hud .big{width:62px;height:62px;position:relative;border-width:4px}#pN{position:absolute;top:-9px;right:-9px;min-width:25px;height:25px;border-radius:13px;background:#fff;color:#10183a;font:400 15px/25px 'Lilita One',Impact,sans-serif}
+#hud button:disabled{opacity:.35}.gap{flex:1}#hud .bot{align-items:flex-end;justify-content:flex-start;gap:10px;flex-wrap:nowrap}
+#hud #bGo{--p:0;width:104px;height:104px;border-radius:50%;font-size:27px;text-transform:uppercase;border-color:#fff;position:relative;background:radial-gradient(circle at 35% 25%,#4a5170,#0d1126 62%);flex:none}#bGo:before{content:'';position:absolute;inset:-16px;border-radius:50%;background:conic-gradient(from 180deg,#35d13a,#ffd21f 180deg,#ff3a24 calc(var(--p)*360deg),rgba(12,16,34,.55) 0);-webkit-mask:radial-gradient(closest-side,transparent 82%,#000 83%);mask:radial-gradient(closest-side,transparent 82%,#000 83%);opacity:0}#bGo.on:before{opacity:1}
+#hud #pw{position:absolute;left:calc(10px + var(--sl));bottom:calc(88px + var(--sb));display:flex;flex-wrap:wrap;gap:8px;max-width:min(600px,94cqw);width:auto}#hud #pw button{min-width:62px;flex:0 0 auto;font-size:16px;padding:4px 10px}
+#side{position:absolute;right:calc(10px + var(--sr));top:calc(70px + var(--st));display:grid;gap:8px;justify-items:end}#side button{min-height:42px;font-size:16px}
+.bot [hidden],#pw[hidden]{display:none!important}#pause{z-index:5;background:rgba(6,9,28,.6)}#pause .card{width:min(100%,340px)}
+.ico{flex:0 0 54px!important;padding:0;display:grid;place-items:center}.ico svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}#bDay{position:relative}#bDay.new:after{content:'';position:absolute;top:-4px;right:-4px;width:16px;height:16px;border-radius:50%;background:#ff3d2e;border:2px solid #fff}
+#hud.off{visibility:hidden}#hud.off *{visibility:hidden;pointer-events:none}#crs{display:block}#cTxt{margin-top:8px;font-size:16px}#cTxt:empty{display:none}
+#map .card{width:min(100%,940px)}#worlds{display:flex;gap:10px;overflow-x:auto;padding:4px 4px 10px;overscroll-behavior-x:contain;scroll-snap-type:x proximity}#worlds button{flex:0 0 168px;padding:6px 6px 8px;display:grid;gap:2px;justify-items:center;font-size:17px;line-height:1.1;scroll-snap-align:center}#worlds canvas{width:100%;aspect-ratio:300/170;border-radius:10px}#worlds b{font-weight:400}#worlds small{font:800 15px Nunito,system-ui,sans-serif;display:flex;gap:4px;align-items:center}#worlds .lock{background:#1a234f}#worlds .lock canvas{filter:grayscale(.75) brightness(.55)}#map svg{width:20px;height:20px}
+#mpT{font:400 22px 'Lilita One',Impact,sans-serif}#lvls{display:grid;grid-template-columns:repeat(9,1fr);gap:8px}#lvls button{padding:6px 0;display:grid;justify-items:center;gap:0;min-height:70px}#lvls b{font-weight:400;font-size:28px;line-height:1.1}.st{display:flex;font-size:17px;line-height:1}.st i,.big3 i{font-style:normal;color:rgba(255,255,255,.22)}.st i.on,.big3 i.on{color:#ffc928}
+.big3{display:flex;justify-content:center;gap:10px;font-size:64px;line-height:.9}.big3 i:nth-child(2){transform:translateY(-6px) scale(1.15)}.big3 i.on{animation:pop .45s backwards;text-shadow:0 4px 0 #a86a00}.big3 i:nth-child(2){animation-delay:.18s}.big3 i:nth-child(3){animation-delay:.36s}@keyframes pop{0%{transform:scale(0) rotate(-40deg)}70%{transform:scale(1.35)}}
+.miss{opacity:.65}#board .num{white-space:nowrap}#pod{width:min(100%,360px);margin:auto}
+@container (max-width:560px){.row#courses>button{flex-basis:40%}#sTabs>button{font-size:17px;padding-inline:4px}#sTabs>button:nth-child(3){flex-grow:1.25}#menu .row>button{padding-inline:8px;font-size:19px}}
+@container (max-width:700px) and (orientation:portrait){#lvls{grid-template-columns:repeat(3,1fr)}#lvls button{min-height:84px}}
+@container (max-height:480px){#map .card{padding:8px 12px}#worlds button{flex-basis:146px;font-size:15px}#lvls button{min-height:62px;height:62px}.big3{font-size:46px}#board .card{width:min(100%,620px)}#pod{width:250px}#map h2{font-size:26px}.sh button{height:40px}#board button{min-height:40px;height:40px;padding-block:2px}}
+@container (max-height:480px) and (min-width:600px){#setup .card{grid-auto-flow:row dense}#setup .card>*{grid-column:1}#setup #sT,#setup #sInfo{grid-column:1/-1}#setup #cD{grid-column:2;grid-row:3/span 7}#setup #sGo button{min-height:46px;height:46px;font-size:20px}#setup.one .card{width:min(100%,520px);grid-template-columns:1fr}#setup.one .card #cD{grid-column:1;grid-row:auto}#board.two .card{width:min(100%,760px);grid-template-columns:270px minmax(0,1fr);column-gap:18px}#board.two h2{grid-column:1/-1}#board.two #pod{grid-row:2/5}}
+@media(prefers-reduced-motion:reduce){.big3 i.on{animation:none}}
+@container (max-width:560px){#hud .pill{width:70px;height:58px}#hud .big{width:56px;height:56px}#hud #bGo{width:92px;height:92px}#hud .bot{gap:8px}.hole b{font-size:42px}.ps{font-size:17px}}
+@container (max-height:480px){#opts .card{gap:5px;padding-block:8px;width:min(100%,560px)}#opts button{min-height:42px;height:42px}#opts h2{font-size:26px}#opts p{font-size:15px;line-height:1.2}#opts .go{margin-top:4px}}
+@container (max-height:480px) and (max-width:740px){#setup .row>button{font-size:14px;padding:2px}#menu .hats>button{font-size:16px;padding-inline:6px}}
+@container (max-height:345px){#worlds canvas{aspect-ratio:300/130}#lvls button{min-height:54px;height:54px}#lvls b{font-size:23px}#map{padding-block:4px}}
+#sJoin{display:grid;gap:10px}#sJoin input{flex:1 1 140px;width:0;text-transform:uppercase;letter-spacing:2px}#sJoin .row>button{flex:0 0 auto;padding-inline:20px}#sCode{display:flex;align-items:center;gap:12px}#sCode b{font:400 32px 'Lilita One',sans-serif;color:var(--yel);letter-spacing:2px;flex:1}#sCode button{padding-inline:16px}[hidden]{display:none!important}
+.door #sPl,.door #sNum,.door #sTab,.door #cD,.door #sMode,.door #bStart{display:none!important}
+</style></head><body>
+<canvas id="c" aria-label="Spelplan"></canvas>
+
+<div class="screen" id="menu">
+ <h1>Klottergolf</h1>
+ <div class="col">
+  <div><label for="nick">Ditt namn</label><input id="nick" maxlength="12" autocomplete="off" placeholder="Skriv ditt namn"></div>
+  <div class="row hats"><button id="bShop">Samling</button><span class="purse" id="mCoin"></span><button id="bFull" hidden>Helskärm</button></div>
+  <button class="go" id="bNet">Spela med kompisar</button>
+  <div class="row"><button id="bSolo">Spela själv</button><button id="bLoc">Samma mobil</button></div>
+  <div class="row"><button id="bCup">Turnering</button><button id="bDay">Dagens hål</button><button id="bOpt" class="ico" aria-label="Inställningar"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div>
+ </div>
+</div>
+
+<div class="screen" id="setup" hidden><div class="card">
+ <h2 id="sT"></h2>
+ <p id="sInfo"></p>
+ <div id="sShare"><claude-share></claude-share></div>
+ <div id="sJoin" hidden><button class="go" id="bNew">Starta nytt spel</button><label for="code">Har du fått en kod?</label><div class="row"><input id="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KORV42"><button id="bJoin">Gå med</button></div></div>
+ <div id="sCode" hidden><span>Kod</span><b id="codeT"></b><button id="bSend">Skicka länk</button></div>
+ <div class="pl" id="sPl"></div>
+ <div id="sNum"><label>Antal spelare</label><div class="row" id="nums"></div></div>
+ <div id="sTab"><div class="row" id="sTabs"></div></div>
+ <div id="cD"><div class="row" id="crs"><div class="row" id="courses"></div></div><p id="cTxt"></p></div>
+ <div id="sMode"><label>Spelsätt</label><div class="row" id="modes"></div><p id="modeTxt"></p></div>
+ <div class="row" id="sGo"><button id="bBack">Tillbaka</button><button class="go" id="bStart">Starta</button></div>
+</div></div>
+
+<div class="screen" id="shop" hidden><div class="card">
+ <div class="sh"><h2>Samling</h2><span class="purse" id="shC"></span><button id="bGift">Dagens 50 mynt</button><button id="bShut">Klar</button></div>
+ <div class="row" id="tabs"></div>
+ <div class="try"><canvas id="pv" width="300" height="240"></canvas><div><b id="dN"></b><p id="dT"></p><button class="go" id="bBuy"></button></div></div>
+ <div id="grid"></div>
+</div></div>
+
+<div class="screen" id="map" hidden><div class="card">
+ <div class="sh"><h2>Världar</h2><span class="purse" id="mpS"></span><button id="mpB">Tillbaka</button></div>
+ <div id="worlds"></div><p id="mpT"></p><div id="lvls"></div>
+</div></div>
+
+<div class="screen" id="opts" hidden><div class="card">
+ <h2>Inställningar</h2>
+ <div><label>Humor</label><div class="row" id="oH"></div><p id="oHt"></p></div>
+ <div><label>Ljud</label><div class="row" id="oM"></div></div>
+ <div><label>Repris på snygga slag</label><div class="row" id="oR"></div></div>
+ <button class="go" id="oB">Klar</button>
+</div></div>
+
+<div id="hud" hidden>
+ <div class="top"><div><div class="hole"><span><small>Hål</small><b id="hN"></b></span><span class="ps"><span id="hP"></span><span id="hS"></span><span id="hT"></span></span></div><div id="list"></div></div>
+ <div class="row"><span class="cash"><i></i><span id="hC"></span></span><button id="bView" class="rnd" aria-label="Visa hela banan"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button id="bPause" class="rnd" aria-label="Paus"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="5"/></svg></button></div></div>
+ <div id="msg" role="status"></div>
+ <div id="side"><button id="bSab" hidden></button><div id="em"><div id="emL" hidden></div><button id="bEm">Ropa</button></div></div>
+ <div id="pw" role="group" aria-label="Specialslag" hidden></div>
+ <div class="bot" id="ctl"><button id="bL" class="pill" aria-label="Sikta åt vänster"><svg viewBox="0 0 24 24"><path d="M16 4 7 12l9 8z" fill="currentColor"/></svg></button><button id="bR" class="pill" aria-label="Sikta åt höger"><svg viewBox="0 0 24 24"><path d="m8 4 9 8-9 8z" fill="currentColor"/></svg></button>
+ <button id="bPw" class="rnd big" aria-label="Specialslag"><svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z" fill="currentColor" stroke="none"/></svg><em id="pN"></em></button><span class="gap"></span>
+ <button id="bGo">Slå</button></div>
+</div>
+<div id="pause" class="screen" hidden><div class="card"><h2>Paus</h2><button class="go" id="bCont">Fortsätt</button><button id="bRe">Börja om</button><button id="bQuit">Till menyn</button></div></div>
+
+<div class="screen" id="board" hidden><div class="card">
+ <h2 id="oT"></h2><div class="big3" id="oS" hidden></div><canvas id="pod" width="420" height="210" hidden></canvas><p id="oP"></p><div class="sc" id="oL"></div>
+ <button class="go" id="bNext">Nästa hål</button><div class="row"><button id="bAgain" hidden>Försök igen</button><button id="bLeave">Till menyn</button></div>
+</div></div>
+
+<script src="core.js?v=1798063603"></script>
+<script src="gear.js?v=1798063603"></script>
+<script src="draw.js?v=1798063603"></script>
+<script src="peerjs.min.js?v=1798063603"></script>
+<script src="net.js?v=1798063603"></script>
+<script src="game.js?v=1798063603"></script>
+</body></html>
