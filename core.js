@@ -191,6 +191,27 @@ function gen(seed) {
 const dayNow = () => { const n = new Date(); return Math.round(Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())/864e5); };
 const dayCache = {}, daily = d => { const q = DAYS[((d%DAYS.length)+DAYS.length)%DAYS.length]; return dayCache[d] = dayCache[d] || Object.assign(gen(q[0]),{ par:q[1] }); };
 
+/* the track builder: a hole is a theme letter (a-k) and up to eight pieces. Small letters are simple ground, capitals the big obstacles above */
+const EASY = {
+  h(h,x,y) { h.star.push([x+260,y-190]); return [[[x+60,y,'~'],[x+220,y-110],[x+300,y-110,'~'],[x+460,y],[x+560,y]],y]; },
+  d(h,x,y) { const b = Math.min(548,y+100); h.star.push([x+260,y-60]); return [[[x+60,y,'~'],[x+220,b],[x+300,b,'~'],[x+460,y],[x+560,y]],y]; },
+  u(h,x,y) { const t = y > 300 ? y-84 : y+84; return [[[x+110,y],[x+114,t],[x+340,t]],t]; },
+  n(h,x,y) { const t = y < 440 ? y+80 : y-84; return [[[x+110,y],[x+114,t],[x+340,t]],t]; },
+  s(h,x,y) { const b = Math.min(556,y+64); return [[[x+50,y],[x+62,b,'s'],[x+218,b],[x+230,y],[x+380,y]],y]; },
+  i(h,x,y) { h.star.push([x+220,y-90]); return [[[x+40,y,'i'],[x+400,y],[x+520,y]],y]; },
+  b(h,x,y) { h.star.push([x+170,y-240]); return [[[x+60,y,'b'],[x+280,y],[x+440,y]],y]; },
+  w(h,x,y) { h.star.push([x+170,y-130]); return pit(h,x,y,340,y); },
+  v(h,x,y) { return [[[x+150,y],[x+154,y-130],[x+214,y-130],[x+218,y],[x+440,y]],y]; },
+  K(h,x,y) { h.bst.push([x+120,y-24,620,-560]); h.saw.push([x+430,y-210,28,0,60,3]); h.star.push([x+400,y-290]); const q = pit(h,x+200,y,460,y); return [[[x+200,y],...q[0]],y]; },
+  o(h,x,y) { h.shp.push(`${x+230},-2000 ${x+230},${y+40} ${x+280},${y+40} ${x+280},-2000`); h.por.push([x+130,y-80,x+390,y-150]); h.star.push([x+390,y-60]); return [[[x+560,y]],y]; } };
+const PIECES = 'hdunsibwvo'+'HGPMSFILBCYDKX', okCode = c => typeof c === 'string' && /^[a-k][A-Za-z]{1,8}$/.test(c) && [...c.slice(1)].every(k => PIECES.includes(k)), made = {};
+function custom(c) {
+  if (made[c]) return made[c]; const th = c.charCodeAt(0)-97, h = { theme:th, tee:120, rad:40, own:c, dry:th === 3 || th === 6 }; for (const k of ['wat','isl','shp','spin','mov','fan','bst','star','pen','saw','blt','bmp','por','snd']) h[k] = [];
+  if (th === 3) h.grav = .6; if (th === 6) { h.grav = .75; h.drag = .5; } const k = h.grav ? 1.3 : 1, g = [[0,440],[300,440]]; let x = 300, y = 440, hard = 0;
+  for (const p of c.slice(1)) { if (p === 'X') while (y > 230) { g.push([x+110,y],[x+114,y-84]); y -= 84; x += 260; g.push([x,y]); } const q = (EASY[p]||PART[p])(h,x,y,k); g.push(...q[0]); x = g[g.length-1][0]; y = q[1]; hard += EASY[p] ? .25 : .5; }
+  h.g = g.map(q => Math.round(q[0])+','+Math.round(q[1])+(q[2] && q[2] !== '~' ? ','+q[2] : '')+(q[2] === '~' ? '~' : '')).join(' ')+` ${Math.round(x+350)},${Math.round(y)}`;
+  h.cup = Math.round(x+170); h.w = Math.round(x+350); h.par = Math.max(2,Math.min(9,Math.round(h.w/1100+hard*.8))); if (h.star.length > 5) h.star = h.star.filter((_,i) => Math.floor(i*5/h.star.length) !== Math.floor((i-1)*5/h.star.length)); h.name = 'Egen bana'; return made[c] = h; }
+
 const isGiant = h => h.w > 1700 || h.top < 0;
 const pts = s => s.trim().split(/\s+/).map(p => { const c = p.endsWith('~'), a = p.replace('~','').split(','); return [+a[0], +a[1], a[2] || 'n', c]; });
 const bend = l => { const o = []; l.forEach((p,i) => { o.push([p[0],p[1],p[2]]); const q = l[i+1]; if (p[3] && q) for (let k = 1; k < 12; k++) { const u = k/12; o.push([p[0]+(q[0]-p[0])*u, p[1]+(q[1]-p[1])*(1-Math.cos(u*Math.PI))/2, p[2]]); } }); return o; };
@@ -320,6 +341,6 @@ function step(w, b, t) {
     if (b.on >= 0) { const p = movPos(w.mov[b.on], t); b.ox = b.x-p[0]; b.oy = b.y-p[1]; } ev.push(['rest']); }
   return ev;
 }
-return { penPos, gen, daily, dayNow, DAYS, isGiant, blowing, R, G, VMAX, DT, CUP, MAXS, COURSES, build, ball, shoot, action, step, movPos, inside };
+return { custom, okCode, PIECES, penPos, gen, daily, dayNow, DAYS, isGiant, blowing, R, G, VMAX, DT, CUP, MAXS, COURSES, build, ball, shoot, action, step, movPos, inside };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

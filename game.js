@@ -2,10 +2,10 @@
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, m => '&#'+m.charCodeAt(0)+';');
 const cv = $('c'), c = cv.getContext('2d');
 const { COURSES, MAXS, DT, VMAX } = Core, { CH, TH } = Draw;
-const FONT = "'Lilita One',Impact,sans-serif", { SETS } = Gear, MIX = COURSES.length, DAILY = MIX+1, CUP0 = MIX+2;
+const FONT = "'Lilita One',Impact,sans-serif", { SETS } = Gear, MIX = COURSES.length, DAILY = MIX+1, BUILT = MIX+2, CUP0 = MIX+3;
 /* cups: three worlds in a row, three holes in each. Worlds open in the order of ORDER */
 const ORDER = [0,1,2,8,4,9,6,10,3,5,11,7], CUPS = [['Träpokalen',0],['Skumpokalen',3],['Skräckpokalen',6],['Klotterpokalen',9]].map(([name,k],i) => { const ws = ORDER.slice(k,k+3); return { name, ws, holes:ws.flatMap((w,j) => [[0,4,7],[2,5,8],[1,3,6]][(i+j)%3].map(h => COURSES[w].holes[h])) }; });
-const nameOf = i => i < MIX ? COURSES[i].name : i === MIX ? 'Blandat' : i === DAILY ? 'Dagens hål' : CUPS[i-CUP0].name;
+const nameOf = i => i < MIX ? COURSES[i].name : i === MIX ? 'Blandat' : i === DAILY ? 'Dagens hål' : i === BUILT ? 'Våra banor' : CUPS[i-CUP0].name;
 const PWN = ['','Lim','Gummi','Vingar','Broms','Komet','Magnet'], PWH = ['','Bollen fastnar där den landar','Superstuds fem gånger','Tryck i luften för att flaxa, tre gånger','Tryck i luften för att falla rakt ner','Flyger nästan spikrakt','Hålet drar till sig bollen'];
 const SAB = ['Bläckplump','Skakis','Såphal boll'], SABH = ['skvätter bläck på din skärm!','gör dig skakis!','gör din boll såphal!'];
 const SHOUTS = [['Snyggt!','Nej!','Haha!','Skynda!'],['Snyggt!','Skit också!','Haha!','Skynda, jag är kissnödig!'],['Snyggt, tyvärr','Jag dör!','Vila i frid','Skynda, jag åldras']], PTS = [5,3,2,1];
@@ -84,7 +84,7 @@ function enter(code) { if (!code) return; if (net.room) net.room.close(); sig = 
 function leave() { if (!net.room) return; net.room.close(); net.room = null; net.code = ''; net.state = 'wait'; try { history.replaceState(null,'',location.pathname); } catch {} }
 let lock = null; const stayAwake = async () => { try { if (!document.hidden && navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); } catch {} }; document.addEventListener('visibilitychange',() => { if (lock) stayAwake(); });
 const wins = () => { const n = store.get('night',{}); return n.c && n.c === net.code ? n.w|0 : 0; };
-const hello = () => send({ in:1, n:me.name, c:me.ch, ht:gear.ht, cl:gear.cl, bl:gear.bl, tr:gear.tr, t0:net.t0, w:wins() });
+const hello = () => send({ in:1, n:me.name, c:me.ch, ht:gear.ht, cl:gear.cl, bl:gear.bl, tr:gear.tr, t0:net.t0, w:wins(), bb:mineBuilt() });
 const nn = (v, d = 0, lo = -1e5, hi = 1e5) => typeof v === 'number' && isFinite(v) ? Math.min(hi,Math.max(lo,v)) : d;
 const nums = a => Array.isArray(a) ? a.slice(0,9).map(v => v == null ? null : nn(v,0,0,9999)) : [];
 function people() { // everyone who pressed "Spela med kompisar", oldest first, each with a free figure
@@ -96,14 +96,14 @@ function people() { // everyone who pressed "Spela med kompisar", oldest first, 
   return l;
 }
 const send = p => { if (net.room) net.room.presence(p).catch(() => {}); };
-function pushGame(g) { net.v++; const s = { v:net.v, id:g.id, course:g.course, mode:g.mode, hole:g.hole, ph:g.ph, o:g.o }; send({ g:s }); adopt(s); }
+function pushGame(g) { net.v++; const s = { v:net.v, id:g.id, course:g.course, mode:g.mode, hole:g.hole, ph:g.ph, o:g.o, cs:g.cs }; send({ g:s }); adopt(s); }
 function adopt(g) {
   net.v = Math.max(net.v, g.v);
   if (kind !== 'net' || (screen !== 'setup' && screen !== 'shop' && !G)) return;
   if (!G && g.ph === 'end') return;
   if (G && G.id === g.id && G.hole === g.hole && G.ph === g.ph) return;
   const fresh = !G || G.id !== g.id, move = fresh || G.hole !== g.hole;
-  G = { id:g.id, course:g.course, mode:g.mode, hole:g.hole, ph:g.ph, o:rulesOf(g.o) };
+  G = { id:g.id, course:g.course, mode:g.mode, hole:g.hole, ph:g.ph, o:rulesOf(g.o), cs:g.cs };
   if (fresh) { const old = store.get('run',null); P = [Object.assign(newPlayer('me',me.name,me.ch),kitOf())]; cur = 0; if (old && old.id === G.id) Object.assign(P[0], { sc:old.sc, tm:old.tm, inv:old.inv, aw:old.aw }); }
   if (move && g.ph !== 'end') loadHole();
   if (g.ph === 'end') showBoard(true);
@@ -113,7 +113,7 @@ function adopt(g) {
 function chose() { store.set('rules',pick.o); if (kind !== 'net' || !net.room) return; net.lv = (net.lv||0)+1; send({ lb:{ v:net.lv, t:pick.tab, c:pick.course, m:pick.mode, o:pick.o } }); }
 function lobby() { if (G) return; let top = null; for (const p of people()) { const l = p.d.lb; if (l && Number.isSafeInteger(l.v) && l.v > 0 && l.v < 1e9 && 'wcd'.includes(l.t) && Number.isInteger(l.c) && l.c >= 0 && l.c < CUP0+CUPS.length && MODES.some(q => q[0] === l.m) && (!top || l.v > top.l.v || (l.v === top.l.v && p.peer > top.by))) top = { l, by:p.peer, self:p.self }; }
   if (!top || top.self) return; const { v, t, c, m, o } = top.l, s = { v, t, c, m, o:rulesOf(o) }; net.lv = v; pick.tab = t; pick.course = c; pick.mode = m; pick.o = s.o; const own = people().find(p => p.self); if (own && JSON.stringify(own.d.lb) !== JSON.stringify(s)) send({ lb:s }); }
-const okGame = g => g && typeof g.id === 'string' && g.id.length < 20 && Number.isInteger(g.course) && g.course >= 0 && g.course < CUP0+CUPS.length && Number.isInteger(g.hole) && holesOf(g)[g.hole] && Number.isSafeInteger(g.v) && g.v > 0 && g.v < 1e9 && okMode(g.mode) && (g.mode === 'cup') === (g.course >= CUP0);
+const okGame = g => g && typeof g.id === 'string' && g.id.length < 20 && Number.isInteger(g.course) && g.course >= 0 && g.course < CUP0+CUPS.length && Number.isInteger(g.hole) && (g.course !== BUILT || okCs(g.cs)) && holesOf(g)[g.hole] && Number.isSafeInteger(g.v) && g.v > 0 && g.v < 1e9 && okMode(g.mode) && (g.mode === 'cup') === (g.course >= CUP0);
 function onPeers() {
   if (kind !== 'net') return;
   let best = null; for (const p of people()) { const g = p.d.g; if (okGame(g) && (!best || g.v > best.v || (g.v === best.v && g.id+p.peer > best.id+best.by))) best = { ...g, by:p.peer }; }
@@ -148,9 +148,10 @@ function publish(now) { // own state, about 12 times a second and only when it c
 
 /* ---------- game flow ---------- */
 const newPlayer = (key, name, ch) => ({ key, name:name || CH[ch].name, ch, sc:[], tm:[], inv:[0,1,1,1,1,1,1], hat:0, cl:0, bl:0, tr:0, sab:-1, rot:0, st:0, done:false, dir:1, swing:9, shots:0 });
-const mixes = {};
+const mixes = {}, ownH = {}, okCs = l => Array.isArray(l) && l.length > 0 && l.length < 10 && l.every(q => Array.isArray(q) && Core.okCode(q[0]));
+const ownHole = ([c,n,by]) => { const t = trackName(n)+(by ? ' av '+String(by).slice(0,12) : ''); return ownH[c+t] = ownH[c+t] || { ...Core.custom(c), name:t }; }, trackName = n => String(n || 'Namnlös').replace(/[<>&"]/g,'').slice(0,16);
 function holesOf(g) { // the mixed course is shuffled from the game id, so every phone gets the same holes
-  const n = g.o ? g.o.n : 9; if (g.course < MIX) return n < 9 ? COURSES[g.course].holes.slice(0,n) : COURSES[g.course].holes; if (g.course >= CUP0) return CUPS[g.course-CUP0].holes; if (g.course === DAILY) { const m = /^d(\d{5})-/.exec(g.id); return [Core.daily(m ? +m[1] : Core.dayNow())]; }
+  const n = g.o ? g.o.n : 9; if (g.course < MIX) return n < 9 ? COURSES[g.course].holes.slice(0,n) : COURSES[g.course].holes; if (g.course >= CUP0) return CUPS[g.course-CUP0].holes; if (g.course === BUILT) return okCs(g.cs) ? g.cs.slice(0,n).map(ownHole) : []; if (g.course === DAILY) { const m = /^d(\d{5})-/.exec(g.id); return [Core.daily(m ? +m[1] : Core.dayNow())]; }
   if (mixes[g.id]) return mixes[g.id].slice(0,n); let s = 7; for (const k of g.id) s = (s*31+k.charCodeAt(0))>>>0;
   const all = COURSES.filter((_,i) => i !== 7).flatMap(x => x.holes), out = []; while (out.length < 9) { s = (Math.imul(s,1664525)+1013904223)>>>0; out.push(all.splice(Math.floor(s/4294967296*all.length),1)[0]); }
   mixes[g.id] = out; return out.slice(0,n);
@@ -231,7 +232,7 @@ function checkEnd() {
     if (clock-firstDone > waitS() && !P[0].done) { finish(P[0],MAXS); say('Tiden är ute'); } }
   const all = fin.length === here.length || (firstDone && clock-firstDone > waitS()+3);
   if (rep || repAt) return;
-  if (all) { if (!boardAt) boardAt = clock+1.8; else if (clock > boardAt) { if (G.lv) levelDone(); else if (kind !== 'net' && course().holes.length === 1) showBoard(true); else showBoard(false); } } else boardAt = 0;
+  if (all) { if (!boardAt) boardAt = clock+1.8; else if (clock > boardAt) { if (G.lv) levelDone(); else if (G.own) ownDone(); else if (kind !== 'net' && course().holes.length === 1) showBoard(true); else showBoard(false); } } else boardAt = 0;
 }
 const rivals = {}; // computer players fill a cup up to four, the same on every phone
 function field() { if (!isCup()) return P; const n = Math.max(0,4-P.length); if (!n) return P; const id = G.id+G.course; if (!rivals[id]) rivals[id] = [['Bogey-Berit',2,.02],['Slajs-Sven',10,.1],['Sand-Sture',4,.18]].map(([name,ch,s],k) => { let q = 11+k*97; for (const e of id) q = (Math.imul(q,31)+e.charCodeAt(0))>>>0; const lift = (G.course-CUP0)*.03; return { key:'bot'+k, bot:1, name, ch, tm:[], cl:k*3, hat:[0,8,1][k], sc:holesOf(G).map(h => { q = (Math.imul(q^(q>>>13),1664525)+1013904223)>>>0; const u = q/4294967296; return Math.max(1,h.par+(u < .1+s+lift ? -1 : u < .52+s+lift ? 0 : u < .85 ? 1 : 2)); }) }; }); return [...P,...rivals[id].slice(0,n)]; }
@@ -265,6 +266,7 @@ const nextLevel = () => { if (G.hole < COURSES[G.course].holes.length-1) return 
 const STARS = m => [1,2,4].map(b => `<i class="${m&b ? 'on' : ''}">★</i>`).join('');
 function drawBoard() {
   if (!G) return; const end = G.ph === 'end'; $('oS').hidden = !G.lv; $('bAgain').hidden = !G.lv && !(end && kind !== 'net' && G.course === DAILY); $('pod').hidden = !(end && !G.lv && isCup()); $('board').classList.toggle('two',!$('pod').hidden); $('bLeave').textContent = G.lv ? 'Till världarna' : 'Till menyn';
+  if (G.own) { const p = P[0], t = tracks.find(q => q.c === G.cs[0][0]); $('bAgain').hidden = false; $('bAgain').textContent = 'Spela igen'; $('bNext').hidden = false; $('bNext').textContent = 'Till banbyggaren'; $('oA').hidden = $('oG').hidden = true; $('oT').textContent = p.ball.holed ? `${trackName(G.cs[0][1])} klar!` : 'Inte i mål'; $('oP').textContent = p.ball.holed ? 'Banan är godkänd. Nu finns den i lobbyn under Världar, Våra banor.' : 'Klara banan själv, sedan kan du dela den.'; $('oL').innerHTML = `<div><b>Slag</b><span class="num">${p.st}</span></div><div><b>Ditt rekord</b><span class="num">${t && t.b || '–'}</span></div>`; return; }
   if (G.lv) { const p = P[0], m = G.stars, nx = nextLevel();
     $('oT').textContent = m ? (m === 7 ? H('Perfekt!','Perfekt, din råtta!','Kusligt perfekt!') : 'Banan klar!') : H('Nästan!','Pinsamt nära!','Dödförklarad!');
     $('oS').innerHTML = STARS(m); $('oP').textContent = G.pts[3] ? `${G.pts[3]} i ${course().name}! ${G.pts[1]} poäng och 50 mynt.` : `${G.pts[0]} poäng på banan. ${course().name}: ${G.pts[1]} poäng${G.pts[2] ? ', nytt rekord!' : ` (${goalTxt(G.pts[1])})`}`;
@@ -283,17 +285,18 @@ function podium(t) { // the three best on their steps
 }
 function next() {
   if (!G) return;
+  if (G.own) return toBuild();
   if (G.lv) { const n = nextLevel(); return n ? playLevel(...n) : toMap(); }
   if (G.ph === 'end') { const k = kind; quitGame(); kind = k; return openSetup(k); }
   const g = { ...G }; if (g.hole === course().holes.length-1) g.ph = 'end'; else g.hole++;
   if (kind === 'net') pushGame(g); else { G = g; g.ph === 'end' ? showBoard(true) : loadHole(); }
 }
 function quitGame() { G = null; W = null; P = []; net.sent = ''; if (kind === 'net') send({ j:null, hi:null, b:null, st:null, dn:null, sc:null, tm:null, sh:null, r:null, aw:null }); }
-function toMenu() { quitGame(); if (kind === 'net') send({ in:null, g:null, e:null, n:null, c:null, t0:null, ht:null, cl:null, bl:null, tr:null, k:null, kn:null, lb:null, tg:null, w:null }); if (WEB) leave(); kind = 'solo'; net.v = 0; show('menu'); }
+function toMenu() { quitGame(); if (kind === 'net') send({ in:null, g:null, e:null, n:null, c:null, t0:null, ht:null, cl:null, bl:null, tr:null, k:null, kn:null, lb:null, tg:null, w:null, bb:null }); if (WEB) leave(); kind = 'solo'; net.v = 0; show('menu'); }
 
 function playLevel(w, h) { kind = 'solo'; P = [Object.assign(newPlayer('l0',me.name,me.ch),kitOf(),{ inv:bag() })]; G = { id:Math.random().toString(36).slice(2,10), course:w, mode:'slag', hole:h, ph:'play', lv:1 }; loadHole(); }
 const bag = () => { const a = store.get('inv',null); return Array.isArray(a) && a.length === 7 ? a.map(v => nn(v,0,0,99)|0) : [0,3,3,3,3,3,3]; };
-function again() { if (!G || kind === 'net') return; if (G.lv) return playLevel(G.course,G.hole); if (G.course === DAILY) { const k = kind; quitGame(); kind = k; pick.tab = 'd'; begin(); } }
+function again() { if (!G || kind === 'net') return; if (G.own) return playOwn(G.cs[0]); if (G.lv) return playLevel(G.course,G.hole); if (G.course === DAILY) { const k = kind; quitGame(); kind = k; pick.tab = 'd'; begin(); } }
 function toMap() { const w = G ? G.course : null; quitGame(); kind = 'solo'; if (w !== null && w < MIX) mapW = w; show('map'); }
 
 /* ---------- world map ---------- */
@@ -311,8 +314,35 @@ function map() {
 function opts() { const seg = (id,l,k,f) => btns(id,l,i => { f(i); opts(); },k); seg('oH',['Snäll','Fräck','Mörk'],hum,i => { hum = i; store.set('hum',i); shouts(); }); $('oHt').textContent = ['Bara snälla skämt. Bajs, prutt och död göms.','Bajs, prutt, dödskallar och Döden själv.','Allt det fräcka och dessutom svart humor i texter, föremål och utrop.'][hum];
   seg('oM',['Allt ljud','Utan musik','Tyst'],muted ? 2 : music ? 0 : 1,i => { muted = i === 2; music = i === 0; store.set('mute',muted); store.set('music',music); }); seg('oR',['På','Av'],replays ? 0 : 1,i => { replays = !i; store.set('rep',replays); }); }
 
+/* ---------- the track builder ---------- */
+const PN = { h:'Kulle', d:'Dal', u:'Upp', n:'Ner', s:'Sandgrop', i:'Is', b:'Studsmatta', w:'Damm', v:'Mur', o:'Portal', H:'Kulslag', G:'Hissportar', P:'Pressar', M:'Kvarn', S:'Sågar', F:'Färja', I:'Öar', L:'Hiss', B:'Flipper', C:'Rullband', Y:'Fläktar', D:'Sågkulle', K:'Kanon', X:'Fallet' };
+let tracks = store.get('banor',[]), bd = null; tracks = Array.isArray(tracks) ? tracks.filter(q => q && Core.okCode(q.c)).slice(0,20) : [];
+const keep = () => { store.set('banor',tracks); if (kind === 'net') send({ bb:mineBuilt() }); }, THN = 'abcdefghijk'.split('').map((_,t) => COURSES.find(q => q.theme === t).name);
+function mineBuilt() { return tracks.filter(q => q.ok).slice(0,6).map(q => [q.c,trackName(q.n)]); }
+function pool() { // everyone's approved tracks, one from each player in turn
+  const L = kind === 'net' ? people().map(p => (Array.isArray(p.d.bb) ? p.d.bb : []).filter(q => Array.isArray(q) && Core.okCode(q[0])).slice(0,6).map(q => [q[0],trackName(q[1]),p.name])) : [mineBuilt().map(q => [...q,''])], out = []; for (let i = 0; i < 6; i++) for (const l of L) if (l[i] && !out.some(q => q[0] === l[i][0])) out.push(l[i]); return out; }
+function playOwn(q) { kind = 'solo'; P = [Object.assign(newPlayer('l0',me.name,me.ch),kitOf(),{ inv:[0,3,3,3,3,3,3] })]; G = { id:Math.random().toString(36).slice(2,10), course:BUILT, cs:[[q[0],q[1],'']], mode:'slag', hole:0, ph:'play', own:1 }; loadHole(); }
+function ownDone() { const p = P[0], t = tracks.find(q => q.c === G.cs[0][0]); if (p.ball.holed && t) { if (!t.ok) { t.ok = 1; bump('built'); pay(30); } t.b = Math.min(t.b||99,p.st); keep(); SFX.fanfare(); } G.ph = 'end'; show('board'); drawBoard(); }
+function toBuild() { quitGame(); kind = 'solo'; show('build'); }
+function stretch(v, c, x0, x1, z) { // draw a hole, or a part of it, into a canvas
+  const w = Core.build(Core.custom(c)), H = 660, X0 = Math.max(0,x0), X1 = Math.min(w.h.w,x1), x = v.getContext('2d'); v.width = Math.round((X1-X0)*z); v.height = Math.round(H*z); x.setTransform(z,0,0,z,-X0*z,30*z); w.once = 1; w.view = [X0,X1]; Draw.world(x,w,1.3,w.h.theme,{ x:(X0+X1)/2,y:300,w:X1-X0,h:H }); for (const s of w.star) Draw.star(x,s[0],s[1],1,TH[w.h.theme].line); if (X0 < 120) Draw.figure(x,103,w.ty,me.ch,1,0,0,1,'#1a1f33',1.4,safe('ht',gear.ht),0,safe('cl',gear.cl)); }
+function builder() {
+  const L = !bd; $('bdL').hidden = !L; $('bdE').hidden = L; $('bdNew').hidden = !L; $('bdPlay').hidden = $('bdRnd').hidden = $('bdTh').hidden = $('bdN').hidden = L; $('bdT').hidden = !L; $('bdB').textContent = L ? 'Tillbaka' : 'Spara';
+  if (L) { $('bdL').innerHTML = tracks.map((q,i) => `<div><canvas></canvas><span><b>${esc(trackName(q.n))}</b><small>${q.ok ? `Godkänd, ditt rekord ${q.b} slag` : 'Klara den så kan den delas'}</small></span><button data-a="p" data-i="${i}">Spela</button><button data-a="e" data-i="${i}">Ändra</button><button data-a="s" data-i="${i}" ${q.ok ? '' : 'disabled'}>Skicka</button><button data-a="d" data-i="${i}">Ta bort</button></div>`).join('') || '<p>Bygg en egen bana av färdiga hinder. När du har klarat den kan du spela den med kompisarna.</p>'; [...$('bdL').querySelectorAll('canvas')].forEach((v,i) => { try { stretch(v,tracks[i].c,0,1500,.16); } catch {} });
+    [...$('bdL').querySelectorAll('button')].forEach(b => b.onclick = () => { const i = +b.dataset.i, q = tracks[i]; if (b.dataset.a === 'p') playOwn([q.c,q.n]); if (b.dataset.a === 'e') { bd = { c:q.c, n:q.n, i }; builder(); } if (b.dataset.a === 's') shareTrack(q); if (b.dataset.a === 'd') { if (b.textContent === 'Ta bort') { b.textContent = 'Säker?'; setTimeout(() => { b.textContent = 'Ta bort'; },2500); } else { tracks.splice(i,1); keep(); builder(); } } }); return; }
+  if (document.activeElement !== $('bdN')) $('bdN').value = bd.n; const n = bd.c.length-1, th = bd.c.charCodeAt(0)-97; $('bdTh').textContent = THN[th]; $('bdPlay').disabled = !n; $('bdRnd').disabled = false;
+  { const c = n ? bd.c : bd.c[0]+'h', w = Core.custom(c); stretch($('bdC'),c,0,w.w,.2); $('bdC').style.opacity = n ? 1 : .3; } $('bdP').innerHTML = n ? [...bd.c.slice(1)].map((k,i) => `<button type="button" aria-label="Ta bort ${PN[k]}">${i+1}. ${PN[k]} ✕</button>`).join('')+`<small>par ${Core.custom(bd.c).par}</small>` : '<small>Tryck på bitarna nedanför. Banan byggs från vänster till höger, högst åtta bitar.</small>';
+  [...$('bdP').querySelectorAll('button')].forEach((b,i) => b.onclick = () => { bd.c = bd.c.slice(0,i+1)+bd.c.slice(i+2); SFX.pop(); builder(); });
+  if ($('bdK').dataset.t !== bd.c[0]) { $('bdK').dataset.t = bd.c[0]; $('bdK').innerHTML = [...Core.PIECES].map(k => `<button type="button"><canvas></canvas><span>${PN[k]}</span></button>`).join(''); [...$('bdK').children].forEach((b,i) => { const k = Core.PIECES[i], c = bd.c[0]+k, W0 = Core.custom(c).w; try { stretch(b.querySelector('canvas'),c,270,W0-320,150/Math.max(500,W0-590)); } catch {} b.onclick = () => { if (bd.c.length > 8) return say('Banan är full'); bd.c += k; SFX.tick(); builder(); const s = $('bdS'); s.scrollLeft = s.scrollWidth; }; }); }
+}
+async function shareTrack(q) { const url = `${location.origin}${location.pathname}?b=${q.c}.${encodeURIComponent(trackName(q.n))}`; try { if (navigator.share) return await navigator.share({ title:'Klottergolf', text:`Klarar du min bana ${trackName(q.n)}? Jag gjorde den på ${q.b} slag.`, url }); await navigator.clipboard.writeText(url); say('Länken är kopierad'); } catch (e) { if (e.name !== 'AbortError') say('Det gick inte att dela banan'); } }
+function saveTrack() { if (!bd) return; const n = trackName(bd.n || 'Bana '+(tracks.length+1)); if (bd.c.length > 1) { const old = tracks[bd.i], q = old && old.c === bd.c ? { ...old, n } : { c:bd.c, n }; if (old) tracks[bd.i] = q; else { bd.i = tracks.length; tracks.push(q); } bd.n = n; keep(); } }
+$('bBuild').onclick = () => show('build'); $('bdNew').onclick = () => { if (tracks.length >= 20) return say('Du har 20 banor. Ta bort en först'); bd = { c:'a', n:'', i:-1 }; builder(); }; $('bdB').onclick = () => { if (!bd) return show('menu'); saveTrack(); bd = null; builder(); };
+$('bdN').oninput = e => { bd.n = e.target.value; }; $('bdN').onkeydown = e => e.stopPropagation(); $('bdTh').onclick = () => { bd.c = String.fromCharCode(97+(bd.c.charCodeAt(0)-96)%11)+bd.c.slice(1); SFX.tick(); builder(); };
+$('bdRnd').onclick = () => { let c = bd.c[0], n = 3+Math.floor(Math.random()*4); while (n--) { let k; do k = Core.PIECES[Math.floor(Math.random()*24)]; while (c.includes(k,1)); c += k; } bd.c = c; SFX.star(); builder(); }; $('bdPlay').onclick = () => { saveTrack(); const q = tracks[bd.i]; playOwn([q.c,q.n]); };
+
 /* ---------- screens ---------- */
-function show(s) { screen = s; $('qr').hidden = true; for (const k of ['menu','setup','board','shop','map','opts']) $(k).hidden = k !== s; $('hud').hidden = s !== 'game'; $('pause').hidden = true; $('pw').hidden = true; if (s === 'menu') menuTxt(); if (s === 'map') map(); if (s === 'opts') opts(); $('hud').classList.remove('off'); if (s === 'game') hud(); }
+function show(s) { screen = s; $('qr').hidden = true; for (const k of ['menu','setup','board','shop','map','opts','build']) $(k).hidden = k !== s; $('hud').hidden = s !== 'game'; $('pause').hidden = true; $('pw').hidden = true; if (s === 'menu') menuTxt(); if (s === 'map') map(); if (s === 'opts') opts(); if (s === 'build') builder(); $('hud').classList.remove('off'); if (s === 'game') hud(); }
 const btns = (id, items, on, val) => { const e = $(id); e.innerHTML = items.map((t,i) => `<button type="button" aria-pressed="${i === val}">${esc(t)}</button>`).join(''); [...e.children].forEach((b,i) => b.onclick = () => { on(i); refresh(); }); };
 function openSetup(k) {
   kind = k; if (k === 'net') { hello(); if (WEB && !net.code && invited) { const c = invited; invited = ''; enter(c); } }
@@ -324,7 +354,7 @@ function refresh() {
   if (screen === 'board') return drawBoard();
   if (screen === 'game') return hud();
   if (screen !== 'setup') return;
-  fixLocal(); const l = people(), k = JSON.stringify([kind,num,lch,hum,rules,gear,store.get('cups',{}),store.get('daily',{}),scoreAll(),pick,net.state,net.code,net.room && net.room.warn,l.map(p => [p.name,p.ch,p.self,p.d.ht,p.d.cl,p.d.tg,p.d.w])]); if (k === sig) return; sig = k;
+  fixLocal(); const l = people(), k = JSON.stringify([kind,num,lch,hum,rules,gear,store.get('cups',{}),store.get('daily',{}),scoreAll(),pick,net.state,net.code,net.room && net.room.warn,l.map(p => [p.name,p.ch,p.self,p.d.ht,p.d.cl,p.d.tg,p.d.w,p.d.bb]),tracks.length]); if (k === sig) return; sig = k;
   const O = pick.o, isNet = kind === 'net', ok = net.state === 'ok', door = isNet && WEB && !net.code; $('setup').classList.toggle('door',door); $('sJoin').hidden = !door; $('sCode').hidden = !(isNet && WEB && net.code); $('codeT').textContent = net.code;
   $('sT').textContent = isNet ? 'Spela med kompisar' : kind === 'local' ? 'Samma mobil' : pick.tab === 'd' ? 'Dagens hål' : 'Turnering';
   $('sInfo').textContent = isNet && WEB ? (door ? 'En av er startar ett nytt spel. De andra skriver in koden.' : net.state === 'none' ? (net.room && net.room.full ? 'Det här spelet är fullt. Starta ett nytt.' : 'Det gick inte att ansluta. Kolla att mobilen har internet och försök igen.') : !ok ? 'Ansluter…' : net.room.warn ? 'En kompis kunde inte nås. Anslut alla mobiler till samma wifi.' : l.length < 2 ? 'Väntar på kompisar. Säg koden eller skicka länken.' : 'Starta när alla syns här.') : isNet ? (ok ? 'Alla öppnar samma länk och trycker på Spela med kompisar. Starta när ni syns här.' : net.state === 'wait' ? 'Ansluter…' : 'Det gick inte att ansluta. Du måste vara inloggad på Claude och inbjuden till spelet. Samma mobil fungerar ändå.') : kind === 'local' ? 'Ni turas om att slå och skickar mobilen mellan er.' : pick.tab === 'd' ? 'Ett nytt hål varje dag, samma för alla.' : 'Nio hål i tre världar mot tre motståndare. De tre bästa får pokal.';
@@ -334,16 +364,17 @@ function refresh() {
   const tabs = [['w','Världar'],['c','Turnering'],['d','Dagens hål']]; $('sTab').hidden = kind === 'solo'; btns('sTabs', [...tabs.map(q => q[1]),'Regler'], i => { rules = i === 3; if (!rules && pick.tab !== tabs[i][0]) { pick.tab = tabs[i][0]; if (pick.tab === 'd') pick.course = DAILY; else pick.course = pick.tab === 'c' ? CUP0 : 0; chose(); } sig = ''; }, rules && kind !== 'solo' ? 3 : tabs.findIndex(q => q[0] === pick.tab));
   const showR = rules && kind !== 'solo' && !door; $('sRules').hidden = !showR; $('cD').hidden = showR; $('sMode').hidden = !isNet || pick.tab === 'c'; $('sLen').hidden = pick.tab !== 'w'; const rule = (id,k,l,v) => btns(id,l,i => { pick.o[k] = v[i]; chose(); },v.indexOf(O[k]));
   rule('rB','b',['Av','På'],[0,1]); rule('rS','s',['Inga','Några','Massor'],[0,1,2]); rule('rN','n',['3','6','9'],[3,6,9]); rule('rH','h',['Av','Överraska'],[0,1]); rule('rL','l',['Var för sig','Två lag'],[0,1]); rule('rT','t',['Kort','Lagom','Lång'],[0,1,2]); $('sWait').hidden = !isNet; $('rBt').textContent = [O.b ? 'Bollarna kan knuffa bort varandra.' : '', O.h ? 'Varje bana får en egen galen händelse.' : '', O.l ? 'Laget med bäst snitt vinner.' : ''].filter(Boolean).join(' ');
-  $('sSum').hidden = kind === 'solo' || door; $('sSum').textContent = [nameOf(pick.course), isNet && pick.tab !== 'c' ? MODES.find(m => m[0] === pick.mode)[1].toLowerCase() : '', pick.tab === 'w' ? O.n+' banor' : '', O.b ? 'bollkrockar' : '', O.h ? 'händelser' : '', O.l && pick.tab !== 'c' ? 'två lag' : '', ['inga specialslag','','massor av specialslag'][O.s]].filter(Boolean).join(', '); $('bLook').hidden = !(isNet && ok) && kind !== 'local'; { const lag = O.l && pick.tab !== 'c' && isNet && ok, s = l.find(p => p.self); $('bTeam').hidden = !lag; if (lag && s) { if (s.d.tg !== 0 && s.d.tg !== 1) send({ tg:l.indexOf(s)%2 }); $('bTeam').onclick = () => { send({ tg:s.d.tg === 1 ? 0 : 1 }); SFX.tick(); }; } }
-  { const cups = store.get('cups',{}), ids = pick.tab === 'w' ? [...ORDER,MIX] : pick.tab === 'c' ? CUPS.map((_,i) => CUP0+i) : [DAILY]; if (!ids.includes(pick.course) ) pick.course = ids[0]; btns('courses', ids.map(i => nameOf(i)+(cups[i-CUP0] ? ': '+MEDAL[cups[i-CUP0]].toLowerCase() : '')), i => { pick.course = ids[i]; chose(); }, ids.indexOf(pick.course)); $('crs').hidden = pick.tab === 'd';
-    const o = store.get('daily',{}), t = Core.dayNow(), h = Core.daily(t); $('cTxt').textContent = pick.tab === 'd' ? `I dag: ${h.name}, par ${h.par}. ${o.d === t ? `Ditt rekord: ${o.b} slag.` : 'Klara det och få 60 mynt. Under par ger 40 till.'}` : pick.tab === 'c' ? CUPS[pick.course-CUP0].ws.map(w => COURSES[w].name).join(', ')+'.' : ''; }
+  $('sSum').hidden = kind === 'solo' || door; $('sSum').textContent = [nameOf(pick.course), isNet && pick.tab !== 'c' ? MODES.find(m => m[0] === pick.mode)[1].toLowerCase() : '', pick.tab === 'w' ? (n => n+(n === 1 ? ' bana' : ' banor'))(pick.course === BUILT ? Math.min(O.n,pool().length) : O.n) : '', O.b ? 'bollkrockar' : '', O.h ? 'händelser' : '', O.l && pick.tab !== 'c' ? 'två lag' : '', ['inga specialslag','','massor av specialslag'][O.s]].filter(Boolean).join(', '); $('bLook').hidden = !(isNet && ok) && kind !== 'local'; { const lag = O.l && pick.tab !== 'c' && isNet && ok, s = l.find(p => p.self); $('bTeam').hidden = !lag; if (lag && s) { if (s.d.tg !== 0 && s.d.tg !== 1) send({ tg:l.indexOf(s)%2 }); $('bTeam').onclick = () => { send({ tg:s.d.tg === 1 ? 0 : 1 }); SFX.tick(); }; } }
+  { const cups = store.get('cups',{}), ids = pick.tab === 'w' ? [...ORDER,MIX,...(pool().length || pick.course === BUILT ? [BUILT] : [])] : pick.tab === 'c' ? CUPS.map((_,i) => CUP0+i) : [DAILY]; if (!ids.includes(pick.course) ) pick.course = ids[0]; btns('courses', ids.map(i => (i === BUILT ? `Våra banor: ${pool().length}` : nameOf(i))+(cups[i-CUP0] ? ': '+MEDAL[cups[i-CUP0]].toLowerCase() : '')), i => { pick.course = ids[i]; chose(); }, ids.indexOf(pick.course)); $('crs').hidden = pick.tab === 'd';
+    const o = store.get('daily',{}), t = Core.dayNow(), h = Core.daily(t); $('cTxt').textContent = pick.tab === 'd' ? `I dag: ${h.name}, par ${h.par}. ${o.d === t ? `Ditt rekord: ${o.b} slag.` : 'Klara det och få 60 mynt. Under par ger 40 till.'}` : pick.tab === 'c' ? CUPS[pick.course-CUP0].ws.map(w => COURSES[w].name).join(', ')+'.' : pick.course === BUILT ? (pool().map(q => trackName(q[1])+(q[2] ? ' av '+q[2] : '')).slice(0,9).join(', ') || 'Ingen har byggt en bana än.') : ''; }
   btns('modes', MODES.map(m => m[1]), i => { pick.mode = MODES[i][0]; chose(); }, MODES.findIndex(m => m[0] === pick.mode));
   $('modeTxt').textContent = MODES.find(m => m[0] === pick.mode)[2];
-  $('bStart').disabled = isNet && !ok;
+  $('bStart').disabled = isNet && !ok || pick.course === BUILT && !pool().length;
 }
 function begin() { fixLocal();
   if (pick.tab === 'd') pick.course = DAILY; const rid = Math.random().toString(36).slice(2,10);
   const g = { id:pick.course === DAILY ? `d${Core.dayNow()}-${rid}` : rid, course:pick.course, mode:pick.course >= CUP0 ? 'cup' : kind === 'net' ? pick.mode : 'slag', hole:0, ph:'play', o:kind === 'solo' ? undefined : { ...pick.o } };
+  if (g.course === BUILT) { g.cs = pool().slice(0,9); if (!g.cs.length) return; }
   if (kind === 'net') return pushGame(g);
   P = Array.from({ length:kind === 'local' ? num : 1 }, (_,i) => { const ch = i ? lch[i] : me.ch; return newPlayer('l'+i, i ? '' : me.name, ch); }); Object.assign(P[0],kitOf()); if (kind === 'solo') P[0].inv = bag(); G = g; loadHole();
 }
@@ -356,13 +387,13 @@ function hud() {
   $('pw').innerHTML = [1,2,3,4,5,6].map(i => `<button type="button" aria-pressed="${p.pw === i}" ${!p.inv[i] || !p.ball.rest || p.done ? 'disabled' : ''}>${PWN[i]}<small>${p.inv[i]} st</small></button>`).join('');
   [...$('pw').children].forEach((b,i) => b.onclick = () => { p.pw = p.pw === i+1 ? 0 : i+1; if (p.pw) say(PWH[p.pw]); $('pw').hidden = true; hud(); });
   $('bSab').hidden = !(G.mode === 'kaos' && p.sab >= 0 && !p.done); $('bSab').textContent = p.sab >= 0 ? 'Sabba: '+SAB[p.sab] : '';
-  $('em').hidden = kind !== 'net'; $('bRe').hidden = kind === 'net' || !(G.lv || G.course === DAILY); if (performance.now()-sure > 2500) $('bQuit').textContent = G.lv ? 'Till världarna' : 'Till menyn'; $('bView').setAttribute('aria-pressed',!!overview); $('bPw').hidden = !!(G.o && !G.o.s); $('bPw').classList.toggle('sel',!!p.pw); $('bPw').disabled = !p.ball.rest || p.done; $('pN').textContent = p.inv.slice(1).reduce((a,v) => a+v,0); if (!p.ball.rest || p.done) $('pw').hidden = true;
+  $('em').hidden = kind !== 'net'; $('bRe').hidden = kind === 'net' || !(G.lv || G.own || G.course === DAILY); if (performance.now()-sure > 2500) $('bQuit').textContent = G.own ? 'Till banbyggaren' : G.lv ? 'Till världarna' : 'Till menyn'; $('bView').setAttribute('aria-pressed',!!overview); $('bPw').hidden = !!(G.o && !G.o.s); $('bPw').classList.toggle('sel',!!p.pw); $('bPw').disabled = !p.ball.rest || p.done; $('pN').textContent = p.inv.slice(1).reduce((a,v) => a+v,0); if (!p.ball.rest || p.done) $('pw').hidden = true;
 }
 function shout(p, i) { p.bub = { t:SHOUTS[hum][i], at:performance.now() }; snd(500+i*90,.1,'square',.06,700); }
 
 /* ---------- collection screen ---------- */
 let tab = 'ch', sel = 0; const today = () => { const n = new Date(); return n.getFullYear()+'-'+(n.getMonth()+1)+'-'+n.getDate(); };
-function menuTxt() { $('bShop').textContent = `Samling ${count()} av ${allN()}`; $('mCoin').textContent = coins+' mynt'; $('bSolo').textContent = `Spela själv: ${scoreAll()} p`; $('bDay').classList.toggle('new',store.get('daily',{}).d !== Core.dayNow()); }
+function menuTxt() { $('bShop').textContent = `Samling ${count()} av ${allN()}`; $('mCoin').textContent = coins+' mynt'; $('bSolo').textContent = 'Spela själv'; $('bDay').classList.toggle('new',store.get('daily',{}).d !== Core.dayNow()); }
 function art(x, k, i, t, big) { // one item drawn in a 96x96 box
   x.save(); if (k === 'ch') Draw.figure(x,44,92,i,1,0,0,t,'#1d2a6b',1.36); if (k === 'cl') { x.translate(24,72); x.scale(2.7,2.7); Gear.club(x,i,0,0,-.8,'#1d2a6b',t); }
   if (k === 'ht') { if (i) { x.translate(46,96); x.scale(1.9,1.9); Draw.figure(x,0,20,me.ch,1,0,0,t,'#1d2a6b',1,i); } else { x.strokeStyle = '#1d2a6b'; x.lineWidth = 5; x.beginPath(); x.arc(48,48,22,0,7); x.moveTo(33,63); x.lineTo(63,33); x.stroke(); } }
@@ -394,9 +425,10 @@ if (WEB) { $('bNew').onclick = () => { enter(Net.make()); chose(); }; const go =
   $('bSend').onclick = async () => { const url = location.origin+location.pathname+'?k='+net.code; try { if (navigator.share) return await navigator.share({ title:'Klottergolf', text:'Spela golf med mig! Koden är '+net.code, url }); await navigator.clipboard.writeText(url); say('Länken är kopierad'); } catch (e) { if (e.name !== 'AbortError') say('Säg koden i stället: '+net.code); } };
   $('bQr').onclick = () => { const m = QR(location.origin+location.pathname+'?k='+net.code), v = $('qrC'), x = v.getContext('2d'), s = 8; if (!m) return; v.width = v.height = (m.length+6)*s; x.fillStyle = '#fff'; x.fillRect(0,0,v.width,v.height); x.fillStyle = '#10183a'; m.forEach((r,Y) => r.forEach((b,X) => b && x.fillRect((X+3)*s,(Y+3)*s,s,s))); $('qrT').textContent = net.code; $('qr').hidden = false; }; $('qr').onclick = () => { $('qr').hidden = true; };
   if (invited) { if (me.name) setTimeout(() => $('bNet').click()); else { $('bNet').textContent = 'Gå med i '+invited; setTimeout(() => say('Skriv ditt namn och tryck på Gå med',4000),400); } } }
+{ const q = new URLSearchParams(location.search).get('b'); if (q) { const i = q.indexOf('.'), c = i < 0 ? q : q.slice(0,i); if (Core.okCode(c)) { const n = trackName(i < 0 ? '' : q.slice(i+1)); if (!tracks.some(t => t.c === c) && tracks.length < 20) { tracks.push({ c, n }); keep(); } try { history.replaceState(null,'',location.pathname); } catch {} setTimeout(() => { show('build'); say(`Du fick banan ${n}!`,2600); }); } } }
 $('bNet').onclick = () => { $('bNet').textContent = 'Spela med kompisar'; pick.tab = 'w'; openSetup('net'); }; $('bLoc').onclick = () => { pick.tab = 'w'; openSetup('local'); };
-$('bBack').onclick = toMenu; $('bStart').onclick = begin; addEventListener('pointerdown',() => { if (!lock) stayAwake(); }); $('bNext').onclick = next; $('bLeave').onclick = () => G && G.lv ? toMap() : toMenu(); $('bAgain').onclick = again; $('bRe').onclick = again;
-let sure = 0; $('bQuit').onclick = () => { if (performance.now()-sure < 2500) { sure = 0; return G && G.lv ? toMap() : toMenu(); } sure = performance.now(); $('bQuit').textContent = 'Tryck igen för att lämna'; };
+$('bBack').onclick = toMenu; $('bStart').onclick = begin; addEventListener('pointerdown',() => { if (!lock) stayAwake(); }); $('bNext').onclick = next; $('bLeave').onclick = () => G && G.own ? toBuild() || show('menu') : G && G.lv ? toMap() : toMenu(); $('bAgain').onclick = again; $('bRe').onclick = again;
+let sure = 0; $('bQuit').onclick = () => { if (performance.now()-sure < 2500) { sure = 0; return G && G.own ? toBuild() : G && G.lv ? toMap() : toMenu(); } sure = performance.now(); $('bQuit').textContent = 'Tryck igen för att lämna'; };
 $('bSolo').onclick = () => { kind = 'solo'; show('map'); }; $('bCup').onclick = () => { pick.tab = 'c'; openSetup('solo'); }; $('bDay').onclick = () => { pick.tab = 'd'; openSetup('solo'); }; $('bOpt').onclick = () => show('opts'); $('oB').onclick = $('mpB').onclick = () => show('menu');
 $('bView').onclick = () => { overview = overview ? 0 : 1; hud(); };
 const shouts = () => { [...$('emL').children].forEach((b,i) => b.textContent = SHOUTS[hum][i]); }; $('emL').innerHTML = '<button type="button"></button>'.repeat(4); shouts();
